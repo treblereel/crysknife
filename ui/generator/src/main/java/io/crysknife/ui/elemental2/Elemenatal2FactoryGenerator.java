@@ -75,14 +75,16 @@ public class Elemenatal2FactoryGenerator extends IOCGenerator<BeanDefinition> {
     private StringLiteralExpr getTagFromType(InjectableVariableDefinition fieldPoint) {
         if (fieldPoint.getVariableElement().getAnnotation(Named.class) != null
                 && !fieldPoint.getVariableElement().getAnnotation(Named.class).value().equals("")) {
-            return new StringLiteralExpr(fieldPoint.getVariableElement().getAnnotation(Named.class)
+            return new StringLiteralExpr().setString(fieldPoint.getVariableElement().getAnnotation(Named.class)
                     .value().toLowerCase(Locale.ROOT));
         }
 
         Class<? extends HTMLElement> clazz;
         try {
-            clazz = (Class<? extends HTMLElement>) Class.forName(MoreTypes
-                    .asTypeElement(fieldPoint.getVariableElement().asType()).getQualifiedName().toString());
+            clazz = (Class<? extends HTMLElement>) Class.forName(
+                    MoreTypes.asTypeElement(fieldPoint.getVariableElement().asType())
+                            .getQualifiedName()
+                            .toString());
         } catch (ClassNotFoundException e) {
             throw new Error(
                     "Unable to process " + MoreTypes.asTypeElement(fieldPoint.getVariableElement().asType())
@@ -105,7 +107,7 @@ public class Elemenatal2FactoryGenerator extends IOCGenerator<BeanDefinition> {
                     + " must be annotated with @Named(\"tag_name\")");
         }
 
-        return new StringLiteralExpr(HTML_ELEMENTS.get(clazz).stream().findFirst().get());
+        return new StringLiteralExpr().setString(HTML_ELEMENTS.get(clazz).stream().findFirst().get());
     }
 
 }

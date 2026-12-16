@@ -70,11 +70,6 @@ public class GenerationContext {
           .enableAnnotationInfo().rejectPackages(disabled).scan();
     }
 
-    /*    scanResult.getAllClasses().stream().forEach(classInfo -> {
-      logger.branch(TreeLogger.Type.INFO, classInfo.getName());
-    });*/
-
-
     logger.log(TreeLogger.Type.DEBUG,
         String.format("found classes   : %s", scanResult.getAllClasses().size()));
     logger.log(TreeLogger.Type.DEBUG,
@@ -82,13 +77,13 @@ public class GenerationContext {
     logger.log(TreeLogger.Type.DEBUG,
         String.format("found interfaces: %s", scanResult.getAllInterfaces().size()));
 
-    try {
-      Class.forName("org.aspectj.lang.ProceedingJoinPoint");
+    // the mode follows the classpath of the application being compiled, not the classpath the
+    // processor was loaded from: the two differ once annotationProcessorPaths is used
+    if (processingEnvironment.getElementUtils()
+        .getTypeElement("org.aspectj.lang.ProceedingJoinPoint") != null) {
       executionEnv = ExecutionEnv.JRE;
       processingEnvironment.getMessager().printMessage(Diagnostic.Kind.WARNING,
           "JRE generation mode.");
-    } catch (ClassNotFoundException e) {
-
     }
     logger.log(TreeLogger.INFO, "Current generation mode: " + executionEnv);
   }

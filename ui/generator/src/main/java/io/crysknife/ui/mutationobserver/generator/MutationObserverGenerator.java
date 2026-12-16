@@ -131,7 +131,7 @@ public class MutationObserverGenerator extends IOCGenerator<MethodDefinition> {
                     + target.getEnclosingElement() + " must not be static");
         }
 
-        if (iocContext.getGenerationContext().getTypes().isSubtype(htmlElement, target.asType())) {
+        if (!iocContext.getGenerationContext().getTypes().isSubtype(target.asType(), htmlElement)) {
             throw new GenerationException("MutationObserver target  [" + target.getSimpleName() + " in "
                     + target.getEnclosingElement() + " must be subtype of HTMLElement atm");
         }
@@ -161,6 +161,21 @@ public class MutationObserverGenerator extends IOCGenerator<MethodDefinition> {
                         .addArgument("instance." + fieldName)
                         .addArgument("(ObserverCallback) m -> instance."
                                 + definition.getExecutableElement().getSimpleName().toString() + "(m)")
+                        .toString() + ";");
+
+        String removeMethodName =
+                definition.getExecutableElement().getAnnotation(OnAttach.class) != null
+                        ? "removeOnAttachListener"
+                        : "removeOnDetachListener";
+
+        EnclosedExpr castForDestroy =
+                new EnclosedExpr(new CastExpr(new ClassOrInterfaceType().setName("MutationObserver"),
+                        new MethodCallExpr(new MethodCallExpr(new NameExpr("beanManager"), "lookupBean")
+                                .addArgument("MutationObserver.class"), "getInstance")));
+
+        builder.addToOnDestroy(
+                () -> new MethodCallExpr(castForDestroy, removeMethodName)
+                        .addArgument("instance." + fieldName)
                         .toString() + ";");
     }
 

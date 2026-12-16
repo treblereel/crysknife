@@ -15,7 +15,6 @@
 package io.crysknife.generator;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +28,7 @@ import jakarta.enterprise.context.Dependent;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 import javax.lang.model.element.AnnotationMirror;
+import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.util.ElementFilter;
 
@@ -43,9 +43,11 @@ import elemental2.core.Function;
 import io.crysknife.client.InstanceFactory;
 import io.crysknife.definition.BeanDefinition;
 import io.crysknife.definition.InjectableVariableDefinition;
+import io.crysknife.definition.InterceptorInfo;
 import io.crysknife.exception.GenerationException;
 import io.crysknife.generator.api.ClassMetaInfo;
 import io.crysknife.generator.api.Generator;
+import io.crysknife.generator.api.GeneratorOrder;
 import io.crysknife.generator.api.IOCGenerator;
 import io.crysknife.generator.api.WiringElementType;
 import io.crysknife.generator.context.ExecutionEnv;
@@ -54,6 +56,7 @@ import io.crysknife.generator.helpers.FreemarkerTemplateGenerator;
 import io.crysknife.generator.helpers.PostConstructAnnotationGenerator;
 import io.crysknife.generator.helpers.PreDestroyAnnotationGenerator;
 import io.crysknife.logger.TreeLogger;
+import io.crysknife.util.GenerationUtils;
 import io.crysknife.util.TypeUtils;
 import jsinterop.annotations.JsProperty;
 import jsinterop.annotations.JsType;
@@ -108,6 +111,7 @@ public class ManagedBeanGenerator extends IOCGenerator<BeanDefinition> {
         privateMethods(beanDefinition, classMetaInfo, beanDTO);
         fieldDecorators(beanDefinition, classMetaInfo);
         interceptorFieldDecorators(beanDefinition, beanDTO);
+        aroundInvokeInterceptors(beanDefinition, beanDTO);
         methodDecorators(beanDefinition, classMetaInfo);
         classDecorators(beanDefinition, classMetaInfo);
         postConstruct(beanDefinition, beanDTO);
@@ -140,7 +144,7 @@ public class ManagedBeanGenerator extends IOCGenerator<BeanDefinition> {
             if (named != null) {
                 call.addArgument(new MethodCallExpr(
                         new NameExpr("io.crysknife.client.internal.QualifierUtil"), "createNamed")
-                        .addArgument(new StringLiteralExpr(
+                        .addArgument(new StringLiteralExpr().setString(
                                 fieldPoint.getVariableElement().getAnnotation(Named.class).value())));
             }
         }
@@ -190,22 +194,24 @@ public class ManagedBeanGenerator extends IOCGenerator<BeanDefinition> {
 
     protected void classDecorators(BeanDefinition beanDefinition, ClassMetaInfo classMetaInfo) {
         beanDefinition.getDecorators().stream()
-                .sorted(
-                        Comparator.comparingInt(o -> o.getClass().getAnnotation(Generator.class).priority()))
+                .sorted(GeneratorOrder.COMPARATOR)
                 .forEach(g -> g.generate(classMetaInfo, beanDefinition));
     }
 
     protected void methodDecorators(BeanDefinition beanDefinition, ClassMetaInfo classMetaInfo) {
         beanDefinition.getMethods()
                 .forEach(method -> method.getDecorators().stream()
-                        .sorted(Comparator
-                                .comparingInt(o -> o.getClass().getAnnotation(Generator.class).priority()))
+                        .sorted(GeneratorOrder.COMPARATOR)
                         .forEach(decorator -> decorator.generate(classMetaInfo, method)));
     }
 
     protected void fieldDecorators(BeanDefinition beanDefinition, ClassMetaInfo classMetaInfo) {
         beanDefinition.getFields()
-                .forEach(field -> field.getDecorators().forEach(g -> g.generate(classMetaInfo, field)));
+                .forEach(field -> field.getDecorators().stream().sorted(GeneratorOrder.COMPARATOR)
+                        .forEach(g -> g.generate(classMetaInfo, field)));
+        beanDefinition.getDecoratedFields()
+                .forEach(field -> field.getDecorators().stream().sorted(GeneratorOrder.COMPARATOR)
+                        .forEach(g -> g.generate(classMetaInfo, field)));
     }
 
     protected void deps(BeanDefinition beanDefinition, List<Dep> fields) {
@@ -231,7 +237,7 @@ public class ManagedBeanGenerator extends IOCGenerator<BeanDefinition> {
 
     protected Dep processField(InjectableVariableDefinition fieldPoint, String kind) {
         Dep dependency = new Dep();
-        String varName = "_" + kind + "_" + fieldPoint.getVariableElement().getSimpleName().toString();
+        String varName = GenerationUtils.factoryFieldName(fieldPoint, kind);
         dependency.fieldName = varName;
         String typeQualifiedName = generationUtils.getActualQualifiedBeanName(fieldPoint);
 
@@ -266,6 +272,43 @@ public class ManagedBeanGenerator extends IOCGenerator<BeanDefinition> {
         }
 
         return String.format("() -> %s", beanCall);
+    }
+
+    private void aroundInvokeInterceptors(BeanDefinition beanDefinition,
+        Map<String, Object> root) {
+        if (!iocContext.getGenerationContext().getExecutionEnv().equals(ExecutionEnv.J2CL)) {
+            return;
+        }
+        Map<ExecutableElement, List<InterceptorInfo>> intercepted =
+            beanDefinition.getInterceptedMethods();
+        if (intercepted.isEmpty()) {
+            return;
+        }
+
+        List<String> methodInterceptors = new ArrayList<>();
+        for (Map.Entry<ExecutableElement, List<InterceptorInfo>> entry : intercepted.entrySet()) {
+            ExecutableElement method = entry.getKey();
+            List<InterceptorInfo> chain = entry.getValue();
+
+            String mangledName = j2CLUtils.getMethodMangledName(method);
+
+            String chainEntries = chain.stream().map(info -> {
+                String interceptorFqdn = MoreTypes.asTypeElement(info.getInterceptorType())
+                    .getQualifiedName().toString();
+                String aroundMethodName = info.getAroundInvokeMethod().getSimpleName().toString();
+                return String.format(
+                    "(ctx) -> beanManager.lookupBean(%s.class).getInstance().%s(ctx)",
+                    interceptorFqdn, aroundMethodName);
+            }).collect(Collectors.joining(", "));
+
+            String call = String.format(
+                "interceptor.addAroundInvokeInterceptor("
+                    + "Reflect.objectProperty(\"%s\", this.instance), "
+                    + "java.util.List.of(%s))",
+                mangledName, chainEntries);
+            methodInterceptors.add(call);
+        }
+        root.put("methodInterceptors", methodInterceptors);
     }
 
     public static class Dep {

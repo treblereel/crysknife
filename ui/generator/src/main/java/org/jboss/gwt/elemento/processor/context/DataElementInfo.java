@@ -18,13 +18,12 @@ import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.TypeMirror;
 
 import com.google.common.base.Strings;
-import elemental2.dom.HTMLElement;
 
 public class DataElementInfo {
 
   public enum Kind {
     // Name them after the related type for nicer error messages
-    HTMLElement, IsElement, Custom
+    HTMLElement, IsElement, ElementoIsElement, Custom
   }
 
   private VariableElement field;
@@ -34,19 +33,28 @@ public class DataElementInfo {
   private final String selector;
   private final Kind kind;
   private final boolean returnedByMethod;
+  private final String strategy;
 
-  public DataElementInfo(final VariableElement field, final String selector, final Kind kind) {
-    this(field.asType(), field.getSimpleName().toString(), selector, kind, false);
+  public DataElementInfo(final VariableElement field, final String selector, final Kind kind,
+      final String strategy) {
+    this(field, field.asType(), selector, kind, strategy);
+  }
+
+  /** A field whose type, as seen from the bean, is {@code type}. */
+  public DataElementInfo(final VariableElement field, final TypeMirror type,
+      final String selector, final Kind kind, final String strategy) {
+    this(type, field.getSimpleName().toString(), selector, kind, false, strategy);
     this.field = field;
   }
 
   public DataElementInfo(final TypeMirror type, final String name, final String selector,
-      final Kind kind, boolean returnedByMethod) {
+      final Kind kind, boolean returnedByMethod, final String strategy) {
     this.type = type;
     this.name = name;
     this.selector = Strings.emptyToNull(selector) == null ? name : selector;
     this.kind = kind;
     this.returnedByMethod = returnedByMethod;
+    this.strategy = strategy;
   }
 
   public VariableElement getField() {
@@ -69,8 +77,8 @@ public class DataElementInfo {
     return kind;
   }
 
-  public boolean needsCast() {
-    return kind == Kind.HTMLElement && !type.equals(HTMLElement.class.getName());
+  public String getStrategy() {
+    return strategy;
   }
 
   @Override

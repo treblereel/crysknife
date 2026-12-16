@@ -14,23 +14,29 @@
 
 package io.crysknife.ui.templates.generator.dto;
 
+import java.util.Collections;
+import java.util.List;
+
 public class Element {
 
   private final String name;
   private final String mangledName;
   private final String element;
 
-  private final boolean needCast;
+  private final boolean elementoIsElement;
+  private final boolean isElement;
+  private final boolean useBean;
+  private final List<String> roles;
 
-  public Element(String name, String mangledName, String element) {
-    this(name, mangledName, element, false);
-  }
-
-  public Element(String name, String mangledName, String element, boolean needCast) {
+  public Element(String name, String mangledName, String element, boolean elementoIsElement,
+      boolean isElement, boolean useBean, List<String> roles) {
     this.name = name;
     this.mangledName = mangledName;
     this.element = element;
-    this.needCast = needCast;
+    this.elementoIsElement = elementoIsElement;
+    this.isElement = isElement;
+    this.useBean = useBean;
+    this.roles = roles != null ? roles : Collections.emptyList();
   }
 
   public String getName() {
@@ -45,7 +51,19 @@ public class Element {
     return element;
   }
 
-  public boolean isNeedCast() {
-    return needCast;
+  public boolean isElementoIsElement() {
+    return elementoIsElement;
+  }
+
+  public boolean isIsElement() {
+    return isElement;
+  }
+
+  public boolean isUseBean() {
+    return useBean;
+  }
+
+  public List<String> getRoles() {
+    return roles;
   }
 }

@@ -13,6 +13,7 @@
  */
 package io.crysknife.client.internal.collections;
 
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -21,7 +22,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 
 /**
  * @author Dmitrii Tikhomirov Created by treblereel 2/3/20
@@ -39,9 +39,9 @@ public class Multimap<K, V> {
   }
 
   public Collection<Map.Entry<K, V>> entries() {
-    Map<K, V> map = new TreeMap<>();
-    keys().forEach(key -> get(key).stream().forEach(v -> map.put(key, v)));
-    return map.entrySet();
+    List<Map.Entry<K, V>> result = new ArrayList<>();
+    keys().forEach(key -> get(key).forEach(v -> result.add(new AbstractMap.SimpleEntry<>(key, v))));
+    return result;
   }
 
   public void put(K key, V value) {
@@ -100,6 +100,34 @@ public class Multimap<K, V> {
 
   public void removeAll(K key) {
     holder.get(key).clear();
+  }
+
+  /** Two multimaps are equal if they map the same keys to equal lists of values. */
+  @Override
+  public boolean equals(Object obj) {
+    if (this == obj) {
+      return true;
+    }
+    if (!(obj instanceof Multimap)) {
+      return false;
+    }
+    return nonEmpty().equals(((Multimap<?, ?>) obj).nonEmpty());
+  }
+
+  @Override
+  public int hashCode() {
+    return nonEmpty().hashCode();
+  }
+
+  /** The entries with values: a key whose values were all removed does not count. */
+  private Map<K, List<V>> nonEmpty() {
+    Map<K, List<V>> result = new HashMap<>();
+    holder.forEach((key, values) -> {
+      if (!values.isEmpty()) {
+        result.put(key, values);
+      }
+    });
+    return result;
   }
 
 }

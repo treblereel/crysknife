@@ -24,7 +24,6 @@ import io.crysknife.client.internal.collections.BiMap;
 import io.crysknife.client.internal.collections.ImmutableMultimap;
 import io.crysknife.client.internal.collections.Multimap;
 import io.crysknife.ui.navigation.client.annotation.Page;
-import jsinterop.base.Js;
 
 /**
  * Used to match URLs typed in by the user to the correct {@link Page#path()}
@@ -75,11 +74,11 @@ public class URLPatternMatcher {
 
     while ((mr = regex.exec(urlTemplate)) != null) {
       addParamName(paramList, mr);
-      startOfNextPattern = Js.asInt(mr.index);
+      startOfNextPattern = mr.index;
 
       // Append any string literal that may occur in the URL path
       // before the next parameter.
-      sb.append(urlTemplate, endOfPreviousPattern, startOfNextPattern);
+      sb.append(escapeRegex(urlTemplate.substring(endOfPreviousPattern, startOfNextPattern)));
 
       // Append regex for matching the parameter value
       sb.append(URLPattern.urlSafe);
@@ -88,12 +87,25 @@ public class URLPatternMatcher {
     }
 
     // Append any remaining trailing string literals
-    sb.append(urlTemplate, endOfPreviousPattern, urlTemplate.length());
+    sb.append(escapeRegex(urlTemplate.substring(endOfPreviousPattern)));
 
     // Ensure matching at end of line
     sb.append("$");
 
     return new URLPattern(new JsRegExp(sb.toString()), paramList, urlTemplate);
+  }
+
+  /** Escapes a literal part of a path, so that "." or "+" match only themselves. */
+  private static String escapeRegex(String literal) {
+    StringBuilder escaped = new StringBuilder();
+    for (int i = 0; i < literal.length(); i++) {
+      char ch = literal.charAt(i);
+      if ("\\^$.|?*+()[]{}".indexOf(ch) >= 0) {
+        escaped.append('\\');
+      }
+      escaped.append(ch);
+    }
+    return escaped.toString();
   }
 
   private static void addParamName(List<String> paramList, RegExpResult mr) {
@@ -108,11 +120,11 @@ public class URLPatternMatcher {
     final Multimap<String, String> mapBuilder = new Multimap<>();
     String keyValuePairs, pageInfo;
 
-    final int indexOfSemicolon = url.indexOf(';');
+    final int indexOfQuestion = url.indexOf('?');
 
-    if (indexOfSemicolon > 0) {
-      pageInfo = url.substring(0, indexOfSemicolon);
-      keyValuePairs = url.substring(indexOfSemicolon + 1);
+    if (indexOfQuestion > 0) {
+      pageInfo = url.substring(0, indexOfQuestion);
+      keyValuePairs = url.substring(indexOfQuestion + 1);
     } else {
       pageInfo = url;
       keyValuePairs = null;
@@ -131,8 +143,7 @@ public class URLPatternMatcher {
       parseKeyValuePairs(keyValuePairs, mapBuilder);
     }
 
-    final Multimap<String, String> state = new Multimap<>();
-    return new HistoryToken(pageName, ImmutableMultimap.copyOf(state), getURLPattern(pageName));
+    return new HistoryToken(pageName, ImmutableMultimap.copyOf(mapBuilder), getURLPattern(pageName));
   }
 
   private String parseValues(String rawURIPath, Multimap<String, String> builder) {
@@ -141,7 +152,7 @@ public class URLPatternMatcher {
       return null;
 
     final URLPattern pattern = getURLPattern(pageName);
-    if (pattern.getParamList().size() == 0)
+    if (pattern.getParamList().isEmpty())
       return pageName;
 
     final RegExpResult mr = pattern.getRegex().exec(rawURIPath);
@@ -191,7 +202,7 @@ public class URLPatternMatcher {
       throw new IllegalArgumentException("Page " + defaultPage
           + " must be added to URLPatternMatcher before it can be set as Default Page.");
 
-    if (urlPattern.getParamList().size() > 0)
+    if (!urlPattern.getParamList().isEmpty())
       throw new IllegalArgumentException("Cannot set a default page that has path parameters.");
 
     this.defaultPageName = defaultPage;
@@ -207,18 +218,43 @@ public class URLPatternMatcher {
   }
 
   /**
+   * A pattern with fewer parameters is more specific; with as many, the one whose first parameter
+   * comes later, and then the one that comes first by template, so the choice never depends on
+   * the order of the map.
+   */
+  private static boolean moreSpecific(URLPattern a, URLPattern b) {
+    int params = a.getParamList().size() - b.getParamList().size();
+    if (params != 0) {
+      return params < 0;
+    }
+    int prefix = literalPrefix(a) - literalPrefix(b);
+    if (prefix != 0) {
+      return prefix > 0;
+    }
+    return a.toString().compareTo(b.toString()) < 0;
+  }
+
+  private static int literalPrefix(URLPattern pattern) {
+    int brace = pattern.toString().indexOf('{');
+    return brace < 0 ? pattern.toString().length() : brace;
+  }
+
+  /**
    * @return The name of the page to which the given user-entered URL corresponds.
    */
   public String getPageName(String typedURL) {
-    if (typedURL.equals("")) {
+    if (typedURL.isEmpty()) {
       return this.defaultPageName;
     }
+    // "items/new" and "items/{id}" both match "items/new": the most specific pattern wins
+    Map.Entry<URLPattern, String> best = null;
     for (final Map.Entry<URLPattern, String> urlMatcher : pageMap.entrySet()) {
-      if (urlMatcher.getKey().matches(typedURL)) {
-        return urlMatcher.getValue();
+      if (urlMatcher.getKey().matches(typedURL)
+          && (best == null || moreSpecific(urlMatcher.getKey(), best.getKey()))) {
+        best = urlMatcher;
       }
     }
-    return null;
+    return best == null ? null : best.getValue();
 
   }
 

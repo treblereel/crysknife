@@ -15,9 +15,8 @@
 package io.crysknife.client.internal;
 
 import java.lang.annotation.Annotation;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -27,6 +26,7 @@ import io.crysknife.client.BeanManager;
 import io.crysknife.client.InstanceFactory;
 import io.crysknife.client.ManagedInstance;
 import io.crysknife.client.SyncBeanDef;
+import io.crysknife.client.internal.weak.WeakMap;
 
 /**
  * @author Dmitrii Tikhomirov Created by treblereel 9/25/21
@@ -41,7 +41,11 @@ public abstract class BeanFactory<T> implements InstanceFactory<T> {
   private T incompleteInstance;
   private boolean initialized = false;
 
-  private final Map<T, Set<Object>> dependentBeans = new HashMap<>();
+  /**
+   * The {@code @Dependent} dependencies of each instance, destroyed with it. Weak in the instance,
+   * like the bean manager's pool: an instance that is never destroyed is not kept alive here.
+   */
+  private final WeakMap<T, Set<Object>> dependentBeans = new WeakMap<>();
 
   protected BeanFactory(BeanManager beanManager) {
     this.beanManager = (AbstractBeanManager) beanManager;
@@ -87,14 +91,24 @@ public abstract class BeanFactory<T> implements InstanceFactory<T> {
 
   }
 
-  void onDestroyInternal(T instance) {
+  /**
+   * The instance that {@code ref}, the object the bean manager handed out, stands for: the one the
+   * factory initialized and destroys.
+   */
+  protected T destroyTarget(T ref) {
+    return ref;
+  }
+
+  void onDestroyInternal(T ref) {
+    T instance = destroyTarget(ref);
     onDestroy(instance);
-    if (dependentBeans.containsKey(instance)) {
-      for (Object dependentBean : dependentBeans.get(instance)) {
+    Set<Object> deps = dependentBeans.get(instance);
+    dependentBeans.delete(instance);
+    if (deps != null) {
+      for (Object dependentBean : deps) {
         beanManager.destroyBean(dependentBean);
       }
     }
-    dependentBeans.remove(instance);
     this.instance = null;
     this.initialized = false;
   }
@@ -122,28 +136,26 @@ public abstract class BeanFactory<T> implements InstanceFactory<T> {
   }
 
   public void addDependencyConstructor(T instance, Set<Object> deps) {
-    if (!dependentBeans.containsKey(instance)) {
-      dependentBeans.put(instance, new HashSet<>());
+    if (!deps.isEmpty()) {
+      dependenciesOf(instance).addAll(deps);
     }
-    dependentBeans.get(instance).addAll(deps);
   }
 
   public <D> D addDependencyField(T instance, InstanceFactory<D> factory) {
-    if (!dependentBeans.containsKey(instance)) {
-      dependentBeans.put(instance, new HashSet<>());
+    D depInstance = factory.getInstance();
+    if (isDependent.test(factory) || depInstance instanceof ManagedInstance) {
+      dependenciesOf(instance).add(depInstance);
     }
-    return addDependency(factory, dependentBeans.get(instance));
+    return depInstance;
   }
 
-  // TODO use disposable interface
-  private <D> D addDependency(InstanceFactory<D> factory, Set<Object> holder) {
-    D instance = factory.getInstance();
-    if (isDependent.test(factory)) {
-      holder.add(instance);
-    } else if (instance instanceof ManagedInstance) {
-      holder.add(instance);
-    }
-    return instance;
-  }
 
+  private Set<Object> dependenciesOf(T instance) {
+    Set<Object> deps = dependentBeans.get(instance);
+    if (deps == null) {
+      deps = Collections.newSetFromMap(new IdentityHashMap<>());
+      dependentBeans.set(instance, deps);
+    }
+    return deps;
+  }
 }

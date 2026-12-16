@@ -17,12 +17,18 @@ package io.crysknife.ui.navigation.generator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.lang.annotation.Annotation;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import jakarta.annotation.security.DenyAll;
+import jakarta.annotation.security.PermitAll;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.enterprise.inject.Specializes;
@@ -31,47 +37,49 @@ import javax.annotation.processing.FilerException;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.MirroredTypesException;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.tools.JavaFileObject;
 
+import com.github.javaparser.StaticJavaParser;
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.Modifier;
-import com.github.javaparser.ast.NodeList;
-import com.github.javaparser.ast.body.BodyDeclaration;
 import com.github.javaparser.ast.body.ClassOrInterfaceDeclaration;
 import com.github.javaparser.ast.body.ConstructorDeclaration;
-import com.github.javaparser.ast.body.MethodDeclaration;
-import com.github.javaparser.ast.expr.AssignExpr;
 import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.NameExpr;
-import com.github.javaparser.ast.expr.ObjectCreationExpr;
 import com.github.javaparser.ast.expr.StringLiteralExpr;
-import com.github.javaparser.ast.expr.VariableDeclarationExpr;
-import com.github.javaparser.ast.stmt.ReturnStmt;
+import com.github.javaparser.ast.stmt.BlockStmt;
 import com.github.javaparser.ast.type.ClassOrInterfaceType;
 import com.google.auto.common.MoreElements;
 import io.crysknife.client.BeanManager;
 import io.crysknife.client.IsElement;
 import io.crysknife.client.internal.collections.BiMap;
-import io.crysknife.client.utils.CreationalCallback;
 import io.crysknife.exception.GenerationException;
 import io.crysknife.generator.context.GenerationContext;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.logger.TreeLogger;
 import io.crysknife.ui.navigation.client.DefaultPage;
 import io.crysknife.ui.navigation.client.HistoryToken;
+import io.crysknife.ui.navigation.client.LoginPage;
 import io.crysknife.ui.navigation.client.NavigationEvent;
-import io.crysknife.ui.navigation.client.PageRequest;
+import io.crysknife.ui.navigation.client.SecurityError;
+import io.crysknife.ui.navigation.client.UniquePageRole;
 import io.crysknife.ui.navigation.client.annotation.Page;
 import io.crysknife.ui.navigation.client.annotation.PageHidden;
 import io.crysknife.ui.navigation.client.annotation.PageHiding;
 import io.crysknife.ui.navigation.client.annotation.PageShowing;
 import io.crysknife.ui.navigation.client.annotation.PageShown;
+import io.crysknife.ui.navigation.client.annotation.PageState;
+import io.crysknife.ui.navigation.client.annotation.PageUpdate;
+import io.crysknife.ui.navigation.client.internal.AbstractPageNode;
 import io.crysknife.ui.navigation.client.internal.NavigationControl;
 import io.crysknife.ui.navigation.client.internal.NavigationGraph;
 import io.crysknife.ui.navigation.client.internal.PageNode;
+import io.crysknife.ui.security.SecurityContext;
 import io.crysknife.util.GenerationUtils;
 
 /**
@@ -86,6 +94,8 @@ public class NavigationGraphGenerator {
     public static final String CLASS_NAME = "GeneratedNavigationGraph";
     private final Set<TypeElement> pages;
     private BiMap<String, TypeElement> pageNames = new BiMap<>();
+    private final Map<String, TypeElement> pagePaths = new HashMap<>();
+    private final Map<String, TypeElement> uniqueRoles = new HashMap<>();
     private IOCContext context;
     private CompilationUnit compilationUnit;
 
@@ -112,21 +122,14 @@ public class NavigationGraphGenerator {
         ClassOrInterfaceDeclaration classDeclaration =
                 compilationUnit.addClass(CLASS_NAME).setPublic(true);
         compilationUnit.addImport(NavigationGraph.class);
-        compilationUnit.addImport(CreationalCallback.class);
-        compilationUnit.addImport(Map.class);
-        compilationUnit.addImport(HashMap.class);
-        compilationUnit.addImport(HistoryToken.class);
-        compilationUnit.addImport(PageRequest.class);
         compilationUnit.addImport(PageNode.class);
         compilationUnit.addImport(DefaultPage.class);
-        compilationUnit.addImport(CreationalCallback.class);
         compilationUnit.addImport(NavigationEvent.class);
-        compilationUnit.addImport(NavigationControl.class);
         compilationUnit.addImport(BeanManager.class);
         compilationUnit.addImport(Event.class);
+        compilationUnit.addImport(Inject.class);
         compilationUnit.addImport(ApplicationScoped.class);
         compilationUnit.addImport(Specializes.class);
-
 
         classDeclaration.getExtendedTypes().add(new ClassOrInterfaceType().setName("NavigationGraph"));
         classDeclaration.addAnnotation(ApplicationScoped.class);
@@ -141,10 +144,6 @@ public class NavigationGraphGenerator {
         constructorDeclaration.addParameter(BeanManager.class, "beanManager");
         constructorDeclaration.addParameter("Event<NavigationEvent>", "event");
 
-        classDeclaration.addField(BeanManager.class, "beanManager", Modifier.Keyword.PRIVATE)
-                .addAnnotation(Inject.class);
-        classDeclaration.addField("Event<NavigationEvent>", "event", Modifier.Keyword.PRIVATE)
-                .addAnnotation(Inject.class);
 
         try {
             String fileName = fqcn;
@@ -160,9 +159,9 @@ public class NavigationGraphGenerator {
     }
 
     private void generatePages(ConstructorDeclaration constructorDeclaration) {
-        pages.forEach(page -> {
-            generatePage(page, constructorDeclaration);
-        });
+        // in a fixed order, so that the generated source does not change from build to build
+        pages.stream().sorted(Comparator.comparing(page -> page.getQualifiedName().toString()))
+                .forEach(page -> generatePage(page, constructorDeclaration));
     }
 
     protected void build(String fileName, String source, GenerationContext context)
@@ -181,11 +180,22 @@ public class NavigationGraphGenerator {
             throw new GenerationException("Class " + page
                     + " is annotated with @Page, so it must implement io.crysknife.client.IsElement");
         }
-        compilationUnit.addImport(page.getQualifiedName().toString());
         Page annotation = page.getAnnotation(Page.class);
         String pageName = getPageName(page);
 
         Set<String> annotatedPageRoles = getRoles(annotation);
+        TypeMirror uniquePageRole = getTypeMirror(UniquePageRole.class);
+        for (String role : annotatedPageRoles) {
+            TypeElement roleType = context.getGenerationContext().getElements().getTypeElement(role);
+            if (roleType != null && isAssignable(roleType.asType(), uniquePageRole)) {
+                TypeElement prevPageWithThisRole = uniqueRoles.put(role, page);
+                if (prevPageWithThisRole != null) {
+                    throw new GenerationException("The role " + roleType.getSimpleName()
+                            + " is unique, but both " + prevPageWithThisRole + " and " + page
+                            + " have it");
+                }
+            }
+        }
 
         TypeElement prevPageWithThisName = pageNames.put(pageName, page);
         if (prevPageWithThisName != null) {
@@ -193,23 +203,27 @@ public class NavigationGraphGenerator {
                     + " and " + page + " are both named [" + pageName + "]");
         }
 
-        String pageImplStmt = generateNewInstanceOfPageImpl(page, pageName, ctor);
+        // the matcher strips a leading slash, and parameter names do not change what matches
+        String path = getPageURL(page, pageName).replaceFirst("^/", "")
+                .replaceAll("\\{[^}]+\\}", "{}");
+        TypeElement prevPageWithThisPath = pagePaths.put(path, page);
+        if (prevPageWithThisPath != null) {
+            throw new GenerationException("Page paths must be unique, but " + prevPageWithThisPath
+                    + " and " + page + " have the same path [" + path + "]");
+        }
+
+        String nodeClass = generatePageNode(page, pageName);
+        String pageImplStmt = toLowerCase(page);
+        ctor.getBody().addStatement(StaticJavaParser.parseStatement("PageNode<?> " + pageImplStmt
+                + " = new " + nodeClass + "(beanManager, event);"));
         if (annotatedPageRoles.contains(DefaultPage.class.getCanonicalName())) {
             // need to assign the page impl to a variable and add it to the map twice
             if (!"".equals(annotation.path())) {
                 throw new GenerationException("Default Page must not contain any path parameters.");
             }
 
-            ctor.getBody()
-                    .addStatement(
-                            new AssignExpr()
-                                    .setTarget(new VariableDeclarationExpr(
-                                            new ClassOrInterfaceType().setName(PageNode.class.getSimpleName()),
-                                            "defaultPage").setModifiers(Modifier.Keyword.FINAL))
-                                    .setValue(new NameExpr(pageImplStmt)));
-
             ctor.getBody().addStatement(new MethodCallExpr(new NameExpr("pagesByName"), "put")
-                    .addArgument(new StringLiteralExpr("")).addArgument(toLowerCase(page)));
+                    .addArgument(literal("")).addArgument(toLowerCase(page)));
 
             ctor.getBody()
                     .addStatement(new MethodCallExpr(new NameExpr("pagesByRole"), "put")
@@ -221,7 +235,208 @@ public class NavigationGraphGenerator {
         }
 
         ctor.getBody().addStatement(new MethodCallExpr(new NameExpr("pagesByName"), "put")
-                .addArgument(new StringLiteralExpr(pageName)).addArgument(toLowerCase(page)));
+                .addArgument(literal(pageName)).addArgument(toLowerCase(page)));
+
+        for (String role : annotatedPageRoles) {
+            if (!role.equals(DefaultPage.class.getCanonicalName())) {
+                String simpleRoleName = role.substring(role.lastIndexOf('.') + 1);
+                compilationUnit.addImport(role);
+                ctor.getBody()
+                        .addStatement(new MethodCallExpr(new NameExpr("pagesByRole"), "put")
+                                .addArgument(new NameExpr(simpleRoleName + ".class"))
+                                .addArgument(toLowerCase(page)));
+            }
+        }
+    }
+
+    /** A Java string literal of the value, with quotes, backslashes and line breaks escaped. */
+    private static StringLiteralExpr literal(String value) {
+        return new StringLiteralExpr().setString(value);
+    }
+
+    /**
+     * Generates the {@link PageNode} of a page: a subclass of {@link AbstractPageNode} in the
+     * package of the page, so that it sets {@code @PageState} fields and calls lifecycle methods
+     * that are not private directly.
+     *
+     * @return the qualified name of the generated class
+     */
+    private String generatePageNode(TypeElement page, String pageName) {
+        String pkg = MoreElements.getPackage(page).getQualifiedName().toString();
+        String pageType = page.getQualifiedName().toString();
+        String flatName = pageType.substring(pkg.isEmpty() ? 0 : pkg.length() + 1).replace('.', '_');
+        String nodeName = flatName + "_PageNode";
+
+        CompilationUnit unit = new CompilationUnit();
+        if (!pkg.isEmpty()) {
+            unit.setPackageDeclaration(pkg);
+        }
+        unit.addImport(AbstractPageNode.class);
+        unit.addImport(BeanManager.class);
+        unit.addImport(Event.class);
+        unit.addImport(HistoryToken.class);
+        unit.addImport(NavigationControl.class);
+        unit.addImport(NavigationEvent.class);
+
+        ClassOrInterfaceDeclaration node = unit.addClass(nodeName).setPublic(true);
+        node.addExtendedType("AbstractPageNode<" + pageType + ">");
+        node.setJavadocComment("The navigation node of {@link " + pageType + "}.");
+
+        boolean dependent = page.getAnnotation(jakarta.inject.Singleton.class) == null
+                && page.getAnnotation(ApplicationScoped.class) == null;
+        node.addConstructor(Modifier.Keyword.PUBLIC)
+                .addParameter(BeanManager.class.getSimpleName(), "beanManager")
+                .addParameter("Event<NavigationEvent>", "event")
+                .setBody(new BlockStmt().addStatement(StaticJavaParser.parseStatement(
+                        "super(beanManager, event, " + literal(pageName) + ", "
+                                + literal(getPageURL(page, pageName)) + ", " + pageType + ".class, "
+                                + dependent + ");")));
+
+        String state = stateInjection(page, unit);
+        if (!state.isEmpty()) {
+            override(node, "protected", "injectState", pageType, state, "HistoryToken state");
+        }
+        lifecycle(node, page, pageType, PageShowing.class, "protected", "showing", true,
+                "HistoryToken state", "NavigationControl control");
+        lifecycle(node, page, pageType, PageShown.class, "protected", "shown", false,
+                "HistoryToken state");
+        lifecycle(node, page, pageType, PageUpdate.class, "protected", "updated", false,
+                "HistoryToken state");
+        lifecycle(node, page, pageType, PageHiding.class, "public", "pageHiding", true,
+                "NavigationControl control");
+        lifecycle(node, page, pageType, PageHidden.class, "public", "pageHidden", false);
+        deniedRedirect(node, page, unit);
+
+        String fqcn = pkg.isEmpty() ? nodeName : pkg + "." + nodeName;
+        try {
+            build(fqcn, unit.toString(), context.getGenerationContext());
+        } catch (FilerException e) {
+            // already generated in an earlier round
+        } catch (IOException e) {
+            throw new GenerationException(e);
+        }
+        return fqcn;
+    }
+
+    /** Adds a method with the given body that overrides one of {@link AbstractPageNode}. */
+    private static void override(ClassOrInterfaceDeclaration node, String modifier, String name,
+                                 String pageType, String body, String... parameters) {
+        StringBuilder method = new StringBuilder("@Override ").append(modifier).append(" void ")
+                .append(name).append("(").append(pageType).append(" instance");
+        for (String parameter : parameters) {
+            method.append(", ").append(parameter);
+        }
+        method.append(") {").append(body).append("}");
+        node.addMember(StaticJavaParser.parseBodyDeclaration(method.toString()));
+    }
+
+    /**
+     * Overrides the method of {@link AbstractPageNode} that calls the page's lifecycle method for
+     * {@code annotation}, if the page has one. Its parameters may be those of the overridden
+     * method, in any order. Unless it takes the {@link NavigationControl}, navigation proceeds
+     * right after it.
+     */
+    private void lifecycle(ClassOrInterfaceDeclaration node, TypeElement page, String pageType,
+                           Class<? extends Annotation> annotation, String modifier, String name,
+                           boolean controlled, String... parameters) {
+        Class<?>[] allowed = Arrays.stream(parameters)
+                .map(parameter -> parameter.startsWith("HistoryToken") ? HistoryToken.class
+                        : NavigationControl.class)
+                .toArray(Class<?>[]::new);
+        ExecutableElement method = checkMethod(page, annotation, allowed);
+        if (method == null) {
+            return;
+        }
+        boolean takesControl = false;
+        List<com.github.javaparser.ast.expr.Expression> args = new ArrayList<>();
+        for (VariableElement parameter : method.getParameters()) {
+            boolean control = isType(parameter, NavigationControl.class);
+            takesControl |= control;
+            args.add(new NameExpr(control ? "control" : "state"));
+        }
+        String call;
+        if (method.getModifiers().contains(javax.lang.model.element.Modifier.PRIVATE)) {
+            call = generationUtils.generateMethodCall(page.asType(), method,
+                    args.toArray(new com.github.javaparser.ast.expr.Expression[0])).toString();
+        } else {
+            call = "instance." + method.getSimpleName() + "(" + args.stream()
+                    .map(Object::toString).collect(Collectors.joining(", ")) + ");";
+        }
+        if (controlled && !takesControl) {
+            call += " control.proceed();";
+        }
+        override(node, modifier, name, pageType, call, parameters);
+    }
+
+    /** The statements that set the {@code @PageState} fields of a page from {@code state}. */
+    private String stateInjection(TypeElement page, CompilationUnit unit) {
+        StringBuilder body = new StringBuilder();
+        for (VariableElement field : findPageStateFields(page)) {
+            PageState annotation = field.getAnnotation(PageState.class);
+            String parameter = annotation.value().isEmpty()
+                    ? field.getSimpleName().toString() : annotation.value();
+            String fieldName = field.getSimpleName().toString();
+            String values = "_" + fieldName + "_values";
+            unit.addImport(List.class);
+            body.append("List<String> ").append(values).append(" = state.getState().get(")
+                    .append(literal(parameter)).append(");");
+
+            String value;
+            if (isListType(field)) {
+                String parse = SUPPORTED_LIST_ELEMENT_TYPES.get(getListElementType(field));
+                if (parse == null) {
+                    value = values;
+                } else {
+                    unit.addImport(Collectors.class);
+                    value = values + ".stream().map(" + parse + ").collect(Collectors.toList())";
+                }
+            } else {
+                String typeName = field.asType().toString();
+                String defaultValue = annotation.defaultValue();
+                // without a default, an absent parameter resets the field: a page that is shown
+                // again, or updated, must not keep the value of an earlier address
+                String absent = PageState.DEFAULT_VALUE_UNSET.equals(defaultValue)
+                        ? absentValue(field.asType())
+                        : wrapWithConversion(literal(defaultValue).toString(), typeName);
+                value = values + ".isEmpty() ? " + absent + " : "
+                        + wrapWithConversion(values + ".get(0)", typeName);
+            }
+            body.append("instance.").append(fieldName).append(" = ").append(value).append(";");
+        }
+        return body.toString();
+    }
+
+    /**
+     * The security check of a page with {@code @DenyAll} or {@code @RolesAllowed}: the page role to
+     * show instead, or null. Navigation asks before it creates the page or hides the current one.
+     */
+    private void deniedRedirect(ClassOrInterfaceDeclaration node, TypeElement page,
+                                CompilationUnit unit) {
+        DenyAll denyAll = page.getAnnotation(DenyAll.class);
+        PermitAll permitAll = page.getAnnotation(PermitAll.class);
+        RolesAllowed rolesAllowed = page.getAnnotation(RolesAllowed.class);
+        if ((denyAll == null && rolesAllowed == null) || permitAll != null) {
+            return;
+        }
+        unit.addImport(UniquePageRole.class);
+        unit.addImport(SecurityError.class);
+        String body;
+        if (denyAll != null) {
+            body = "return SecurityError.class;";
+        } else {
+            unit.addImport(SecurityContext.class);
+            unit.addImport(LoginPage.class);
+            String roles = Arrays.stream(rolesAllowed.value())
+                    .map(role -> literal(role).toString()).collect(Collectors.joining(", "));
+            // as in Jakarta, any one of the roles is enough
+            body = "SecurityContext _secCtx = beanManager.lookupBean(SecurityContext.class)"
+                    + ".getInstance();"
+                    + "if (!_secCtx.isLoggedIn()) { return LoginPage.class; }"
+                    + "if (!_secCtx.isUserInAnyRole(" + roles + ")) { return SecurityError.class; }"
+                    + "return null;";
+        }
+        node.addMember(StaticJavaParser.parseBodyDeclaration(
+                "@Override public Class<? extends UniquePageRole> deniedRedirect() {" + body + "}"));
     }
 
     private boolean isAssignable(TypeMirror subType, Class<?> baseType) {
@@ -242,37 +457,6 @@ public class NavigationGraphGenerator {
         return null;
     }
 
-    private String generateNewInstanceOfPageImpl(TypeElement page, String pageName,
-                                                 ConstructorDeclaration constructorDeclaration) {
-        NodeList<BodyDeclaration<?>> anonymousClassBody = new NodeList<>();
-        String instanceName = toLowerCase(page);
-
-        ClassOrInterfaceType type =
-                new ClassOrInterfaceType().setName("PageNode<" + page.getSimpleName().toString() + ">");
-        ObjectCreationExpr expr = new ObjectCreationExpr().setType(type);
-
-        generateName(pageName, anonymousClassBody);
-        generateToString(pageName, anonymousClassBody);
-        generateGetURL(page, pageName, anonymousClassBody);
-        generateContentType(page, pageName, anonymousClassBody);
-        generateProduceContent(page, pageName, anonymousClassBody);
-        generatePageHiding(page, pageName, anonymousClassBody);
-        generatePageHidden(page, pageName, anonymousClassBody);
-
-        appendPageShowingMethod(page, pageName, anonymousClassBody);
-        appendPageShownMethod(page, pageName, anonymousClassBody);
-        appendPageUpdateMethod(page, pageName, anonymousClassBody);
-        appendDestroyMethod(page, pageName, anonymousClassBody);
-
-        expr.setAnonymousClassBody(anonymousClassBody);
-
-        constructorDeclaration.getBody()
-                .addAndGetStatement(new AssignExpr()
-                        .setTarget(new VariableDeclarationExpr(
-                                new ClassOrInterfaceType().setName(PageNode.class.getSimpleName()), instanceName))
-                        .setValue(expr));
-        return instanceName;
-    }
 
     private boolean isAssignable(TypeMirror subType, TypeMirror baseType) {
         return context.getGenerationContext().getTypes().isAssignable(
@@ -289,194 +473,16 @@ public class NavigationGraphGenerator {
                 + page.getSimpleName().toString().substring(1);
     }
 
-    private void generateName(String pageName, NodeList<BodyDeclaration<?>> anonymousClassBody) {
-        MethodDeclaration method = new MethodDeclaration();
-        method.setModifiers(Modifier.Keyword.PUBLIC);
-        method.setName("name");
-        method.setType(new ClassOrInterfaceType().setName("String"));
-        method.getBody().ifPresent(
-                body -> body.addAndGetStatement(new ReturnStmt(new StringLiteralExpr(pageName))));
-        anonymousClassBody.add(method);
-    }
-
-    private void generateToString(String pageName, NodeList<BodyDeclaration<?>> anonymousClassBody) {
-        MethodDeclaration method = new MethodDeclaration();
-        method.setModifiers(Modifier.Keyword.PUBLIC);
-        method.setName("toString");
-        method.setType(new ClassOrInterfaceType().setName("String"));
-        method.getBody().ifPresent(
-                body -> body.addAndGetStatement(new ReturnStmt(new StringLiteralExpr(pageName))));
-        anonymousClassBody.add(method);
-    }
-
-    private void generateGetURL(TypeElement page, String pageName,
-                                NodeList<BodyDeclaration<?>> anonymousClassBody) {
-        MethodDeclaration method = new MethodDeclaration();
-        method.setModifiers(Modifier.Keyword.PUBLIC);
-        method.setName("getURL");
-        method.setType(new ClassOrInterfaceType().setName("String"));
-        method.getBody().ifPresent(body -> body
-                .addAndGetStatement(new ReturnStmt(new StringLiteralExpr(getPageURL(page, pageName)))));
-        anonymousClassBody.add(method);
-    }
-
-    private void generateContentType(TypeElement page, String pageName,
-                                     NodeList<BodyDeclaration<?>> anonymousClassBody) {
-        MethodDeclaration method = new MethodDeclaration();
-        method.setModifiers(Modifier.Keyword.PUBLIC);
-        method.setName("contentType");
-        method.setType(new ClassOrInterfaceType().setName("Class"));
-        method.getBody().ifPresent(body -> body
-                .addAndGetStatement(new ReturnStmt(new NameExpr(page.getQualifiedName() + ".class"))));
-        anonymousClassBody.add(method);
-    }
-
-    private void generateProduceContent(TypeElement page, String pageName,
-                                        NodeList<BodyDeclaration<?>> anonymousClassBody) {
-        MethodDeclaration method = new MethodDeclaration();
-        method.addParameter(CreationalCallback.class.getSimpleName(), "callback");
-        method.setModifiers(Modifier.Keyword.PUBLIC);
-        method.setName("produceContent");
-        method.setType("void");
-        method.getBody()
-                .ifPresent(body -> body.addAndGetStatement(
-                        new MethodCallExpr(new NameExpr("callback"), "callback").addArgument(
-                                new MethodCallExpr(new MethodCallExpr(new NameExpr("beanManager"), "lookupBean")
-                                        .addArgument(page.getQualifiedName() + ".class"), "getInstance"))));
-        anonymousClassBody.add(method);
-    }
-
-    private void generatePageHiding(TypeElement page, String pageName,
-                                    NodeList<BodyDeclaration<?>> anonymousClassBody) {
-        MethodDeclaration method = new MethodDeclaration();
-        method.addParameter(page.getSimpleName().toString(), "instance");
-        method.addParameter(NavigationControl.class.getSimpleName(), "control");
-        method.setModifiers(Modifier.Keyword.PUBLIC);
-        method.setName("pageHiding");
-        method.setType("void");
-
-        ExecutableElement executableElement = checkMethod(page, PageHiding.class);
-        if (executableElement != null) {
-            method.getBody().ifPresent(body -> body.addAndGetStatement(
-                    generationUtils.generateMethodCall(navigationGraph, executableElement)));
-        }
-        method.getBody().ifPresent(
-                body -> body.addAndGetStatement(new MethodCallExpr(new NameExpr("control"), "proceed")));
-        anonymousClassBody.add(method);
-    }
-
-    private void generatePageHidden(TypeElement page, String pageName,
-                                    NodeList<BodyDeclaration<?>> anonymousClassBody) {
-        MethodDeclaration method = new MethodDeclaration();
-        method.addParameter(page.getSimpleName().toString(), "instance");
-        method.setModifiers(Modifier.Keyword.PUBLIC);
-        method.setType("void");
-        method.setName("pageHidden");
-        ExecutableElement executableElement = checkMethod(page, PageHidden.class);
-        if (executableElement != null) {
-            method.getBody().ifPresent(body -> body.addAndGetStatement(
-                    generationUtils.generateMethodCall(navigationGraph, executableElement)));
-        }
-        anonymousClassBody.add(method);
-    }
-
-    private void appendPageShowingMethod(TypeElement page, String pageName,
-                                         NodeList<BodyDeclaration<?>> anonymousClassBody) {
-        MethodDeclaration method = new MethodDeclaration();
-        method.setModifiers(Modifier.Keyword.PUBLIC);
-        method.setName("pageShowing");
-        method.setType("void");
-
-        method.addParameter(page.getSimpleName().toString(), "instance");
-        method.addParameter(HistoryToken.class.getSimpleName(), "state");
-        method.addParameter(NavigationControl.class.getSimpleName(), "control");
-
-        ObjectCreationExpr mapCreationExpr = new ObjectCreationExpr()
-                .setType(new ClassOrInterfaceType().setName(HashMap.class.getSimpleName()));
 
 
-        method.getBody()
-                .ifPresent(body -> body.addAndGetStatement(new AssignExpr()
-                        .setTarget(new VariableDeclarationExpr(
-                                new ClassOrInterfaceType().setName(Map.class.getSimpleName()), "pageState"))
-                        .setValue(mapCreationExpr)));
-        ObjectCreationExpr pageRequest = new ObjectCreationExpr()
-                .setType(new ClassOrInterfaceType().setName(PageRequest.class.getSimpleName()))
-                .addArgument(new StringLiteralExpr(pageName)).addArgument("pageState");
 
-        ObjectCreationExpr navigationEvent = new ObjectCreationExpr()
-                .setType(new ClassOrInterfaceType().setName(NavigationEvent.class.getSimpleName()))
-                .addArgument(pageRequest);
 
-        method.getBody().get().addAndGetStatement(
-                new MethodCallExpr(new NameExpr("event"), "fire").addArgument(navigationEvent));
 
-        ExecutableElement executableElement = checkMethod(page, PageShowing.class);
-        if (executableElement != null) {
-            method.getBody().ifPresent(body -> body.addAndGetStatement(
-                    generationUtils.generateMethodCall(navigationGraph, executableElement)));
-        }
-        method.getBody().ifPresent(
-                body -> body.addAndGetStatement(new MethodCallExpr(new NameExpr("control"), "proceed")));
-        anonymousClassBody.add(method);
-    }
 
-    private void appendPageShownMethod(TypeElement page, String pageName,
-                                       NodeList<BodyDeclaration<?>> anonymousClassBody) {
-        MethodDeclaration method = new MethodDeclaration();
-        method.setModifiers(Modifier.Keyword.PUBLIC);
-        method.setName("pageShown");
-        method.setType("void");
 
-        method.addParameter(page.getSimpleName().toString(), "instance");
-        method.addParameter(HistoryToken.class.getSimpleName(), "state");
 
-        ObjectCreationExpr mapCreationExpr = new ObjectCreationExpr()
-                .setType(new ClassOrInterfaceType().setName(HashMap.class.getSimpleName()));
-        method.getBody()
-                .ifPresent(body -> body.addAndGetStatement(new AssignExpr()
-                        .setTarget(new VariableDeclarationExpr(
-                                new ClassOrInterfaceType().setName(Map.class.getSimpleName()), "pageState"))
-                        .setValue(mapCreationExpr)));
-        ExecutableElement executableElement = checkMethod(page, PageShown.class);
-        if (executableElement != null) {
-            method.getBody().ifPresent(body -> body.addAndGetStatement(
-                    generationUtils.generateMethodCall(navigationGraph, executableElement)));
-        }
-        anonymousClassBody.add(method);
-    }
 
-    private void appendPageUpdateMethod(TypeElement page, String pageName,
-                                        NodeList<BodyDeclaration<?>> anonymousClassBody) {
-        MethodDeclaration method = new MethodDeclaration();
-        method.setModifiers(Modifier.Keyword.PUBLIC);
-        method.setName("pageUpdate");
-        method.setType("void");
 
-        method.addParameter(page.getSimpleName().toString(), "instance");
-        method.addParameter(HistoryToken.class.getSimpleName(), "state");
-
-        ObjectCreationExpr mapCreationExpr = new ObjectCreationExpr()
-                .setType(new ClassOrInterfaceType().setName(HashMap.class.getSimpleName()));
-        method.getBody()
-                .ifPresent(body -> body.addAndGetStatement(new AssignExpr()
-                        .setTarget(new VariableDeclarationExpr(
-                                new ClassOrInterfaceType().setName(Map.class.getSimpleName()), "pageState"))
-                        .setValue(mapCreationExpr)));
-        anonymousClassBody.add(method);
-    }
-
-    private void appendDestroyMethod(TypeElement page, String pageName,
-                                     NodeList<BodyDeclaration<?>> anonymousClassBody) {
-        MethodDeclaration method = new MethodDeclaration();
-        method.addParameter(page.getSimpleName().toString(), "instance");
-        method.setModifiers(Modifier.Keyword.PUBLIC);
-        method.setName("destroy");
-        method.setType("void");
-        method.getBody().ifPresent(body -> body.addAndGetStatement(
-                new MethodCallExpr(new NameExpr("beanManager"), "destroyBean").addArgument("instance")));
-        anonymousClassBody.add(method);
-    }
 
     private String getPageURL(TypeElement pageClass, String pageName) {
         Page pageAnnotation = pageClass.getAnnotation(Page.class);
@@ -488,8 +494,147 @@ public class NavigationGraphGenerator {
         return path;
     }
 
+    private static final Map<String, String> SUPPORTED_TYPES = new HashMap<>();
+
+    static {
+        SUPPORTED_TYPES.put("java.lang.String", null);
+        SUPPORTED_TYPES.put("int", "Integer.parseInt");
+        SUPPORTED_TYPES.put("java.lang.Integer", "Integer.parseInt");
+        SUPPORTED_TYPES.put("long", "Long.parseLong");
+        SUPPORTED_TYPES.put("java.lang.Long", "Long.parseLong");
+        SUPPORTED_TYPES.put("boolean", "Boolean.parseBoolean");
+        SUPPORTED_TYPES.put("java.lang.Boolean", "Boolean.parseBoolean");
+        SUPPORTED_TYPES.put("double", "Double.parseDouble");
+        SUPPORTED_TYPES.put("java.lang.Double", "Double.parseDouble");
+        SUPPORTED_TYPES.put("float", "Float.parseFloat");
+        SUPPORTED_TYPES.put("java.lang.Float", "Float.parseFloat");
+        SUPPORTED_TYPES.put("short", "Short.parseShort");
+        SUPPORTED_TYPES.put("java.lang.Short", "Short.parseShort");
+        SUPPORTED_TYPES.put("byte", "Byte.parseByte");
+        SUPPORTED_TYPES.put("java.lang.Byte", "Byte.parseByte");
+    }
+
+    private static final Map<String, String> SUPPORTED_LIST_ELEMENT_TYPES = new HashMap<>();
+
+    static {
+        SUPPORTED_LIST_ELEMENT_TYPES.put("java.lang.String", null);
+        SUPPORTED_LIST_ELEMENT_TYPES.put("java.lang.Integer", "Integer::parseInt");
+        SUPPORTED_LIST_ELEMENT_TYPES.put("java.lang.Long", "Long::parseLong");
+        SUPPORTED_LIST_ELEMENT_TYPES.put("java.lang.Boolean", "Boolean::parseBoolean");
+        SUPPORTED_LIST_ELEMENT_TYPES.put("java.lang.Double", "Double::parseDouble");
+        SUPPORTED_LIST_ELEMENT_TYPES.put("java.lang.Float", "Float::parseFloat");
+        SUPPORTED_LIST_ELEMENT_TYPES.put("java.lang.Short", "Short::parseShort");
+        SUPPORTED_LIST_ELEMENT_TYPES.put("java.lang.Byte", "Byte::parseByte");
+    }
+
+    private List<VariableElement> findPageStateFields(TypeElement pageClass) {
+        List<VariableElement> fields = pageClass.getEnclosedElements().stream()
+                .filter(elm -> elm.getKind().equals(ElementKind.FIELD))
+                .map(elm -> MoreElements.asVariable(elm))
+                .filter(elm -> elm.getAnnotation(PageState.class) != null)
+                .collect(Collectors.toList());
+
+        for (VariableElement field : fields) {
+            if (field.getModifiers().contains(javax.lang.model.element.Modifier.PRIVATE)) {
+                throw new GenerationException("@PageState field [" + field.getSimpleName()
+                        + "] in " + pageClass.getQualifiedName() + " must not be private");
+            }
+            if (field.getModifiers().contains(javax.lang.model.element.Modifier.FINAL)) {
+                throw new GenerationException("@PageState field [" + field.getSimpleName()
+                        + "] in " + pageClass.getQualifiedName() + " must not be final");
+            }
+            String typeName = field.asType().toString();
+            if (isListType(field)) {
+                String elementType = getListElementType(field);
+                if (!SUPPORTED_LIST_ELEMENT_TYPES.containsKey(elementType)) {
+                    throw new GenerationException("@PageState field [" + field.getSimpleName()
+                            + "] in " + pageClass.getQualifiedName()
+                            + " has unsupported List element type " + elementType
+                            + ". Supported: List<String>, List<Integer>, List<Long>,"
+                            + " List<Boolean>, List<Double>, List<Float>, List<Short>,"
+                            + " List<Byte>");
+                }
+                String defaultValue = field.getAnnotation(PageState.class).defaultValue();
+                if (!PageState.DEFAULT_VALUE_UNSET.equals(defaultValue)) {
+                    throw new GenerationException("@PageState field [" + field.getSimpleName()
+                            + "] in " + pageClass.getQualifiedName()
+                            + ": defaultValue is not supported for List fields");
+                }
+            } else if (!SUPPORTED_TYPES.containsKey(typeName)) {
+                throw new GenerationException("@PageState field [" + field.getSimpleName()
+                        + "] in " + pageClass.getQualifiedName()
+                        + " has unsupported type " + typeName
+                        + ". Supported: String, int, long, boolean, double, float, short, byte,"
+                        + " their boxed equivalents, and List<BoxedType>");
+            }
+        }
+        return fields;
+    }
+
+    private String wrapWithConversion(String rawExpr, String typeName) {
+        String parseMethod = SUPPORTED_TYPES.get(typeName);
+        if (parseMethod == null) {
+            return rawExpr;
+        }
+        return parseMethod + "(" + rawExpr + ")";
+    }
+
+    private boolean isListType(VariableElement field) {
+        TypeMirror type = field.asType();
+        if (!(type instanceof DeclaredType)) {
+            return false;
+        }
+        DeclaredType dt = (DeclaredType) type;
+        TypeMirror erasure = context.getGenerationContext().getTypes().erasure(type);
+        TypeElement listElement =
+                context.getGenerationContext().getElements().getTypeElement("java.util.List");
+        TypeMirror listErasure =
+                context.getGenerationContext().getTypes().erasure(listElement.asType());
+        return context.getGenerationContext().getTypes().isSameType(erasure, listErasure)
+                && dt.getTypeArguments().size() == 1;
+    }
+
+    private String getListElementType(VariableElement field) {
+        DeclaredType dt = (DeclaredType) field.asType();
+        return dt.getTypeArguments().get(0).toString();
+    }
+
+
+
+
+
+
+    /** The value of a {@code @PageState} field without its parameter and without a default. */
+    private static String absentValue(TypeMirror type) {
+        switch (type.getKind()) {
+            case BOOLEAN:
+                return "false";
+            case CHAR:
+                return "'\\0'";
+            case LONG:
+                return "0L";
+            case FLOAT:
+                return "0f";
+            case DOUBLE:
+                return "0d";
+            case BYTE:
+                return "(byte) 0";
+            case SHORT:
+                return "(short) 0";
+            case INT:
+                return "0";
+            default:
+                return "null";
+        }
+    }
+
+    private static boolean isType(VariableElement parameter, Class<?> type) {
+        return parameter.asType().toString().equals(type.getCanonicalName());
+    }
+
     private ExecutableElement checkMethod(TypeElement pageClass,
-                                          Class<? extends Annotation> annotation) {
+                                          Class<? extends Annotation> annotation,
+                                          Class<?>... allowed) {
         List<ExecutableElement> annotatedMethods = pageClass.getEnclosedElements().stream()
                 .filter(elm -> elm.getKind().equals(ElementKind.METHOD))
                 .map(elm -> MoreElements.asExecutable(elm))
@@ -510,10 +655,19 @@ public class NavigationGraphGenerator {
                         + method.getSimpleName() + " returns " + method.getReturnType());
             }
 
-            if (!method.getParameters().isEmpty()) {
-                throw new UnsupportedOperationException(
-                        "Method " + method.getEnclosingElement() + "." + method.getSimpleName()
-                                + " annotated with " + createAnnotationName(annotation) + " must have no args");
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (VariableElement parameter : method.getParameters()) {
+                boolean ok = java.util.Arrays.stream(allowed).anyMatch(type -> isType(parameter, type));
+                if (!ok || !seen.add(parameter.asType().toString())) {
+                    String expected = allowed.length == 0 ? "no parameters"
+                            : "only parameters of the types " + java.util.Arrays.stream(allowed)
+                                    .map(Class::getSimpleName).collect(Collectors.joining(" and "))
+                                    + ", each at most once";
+                    throw new UnsupportedOperationException(
+                            "Method " + method.getEnclosingElement() + "." + method.getSimpleName()
+                                    + " annotated with " + createAnnotationName(annotation)
+                                    + " may have " + expected);
+                }
             }
 
             return method;
@@ -528,4 +682,5 @@ public class NavigationGraphGenerator {
     protected boolean isRelevantClass(TypeElement clazz) {
         return null != clazz.getAnnotation(Page.class);
     }
+
 }
