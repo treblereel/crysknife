@@ -16,6 +16,8 @@ package io.crysknife.processor;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -52,31 +54,75 @@ final class ProcessorTestCompiler {
         new io.crysknife.AfterBurnFactoryProcessor(), new io.crysknife.BeanManagerGeneratorProcessor()));
   }
 
+  /**
+   * Runs every crysknife processor over the sources, with the library sources compiled
+   * beforehand (without processors) to classes on the class path and the processor path, as a jar
+   * dependency of the application is.
+   */
+  static Result compileAllWithLibrary(Map<String, String> sources, Map<String, String> library)
+      throws IOException {
+    Path classes = Files.createTempDirectory("crysknife-processor-test-lib");
+    JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+    DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+    List<String> options = Arrays.asList("-proc:none", "-d", classes.toString(), "-classpath",
+        System.getProperty("java.class.path"));
+    if (!compiler.getTask(null, null, diagnostics, options, null, units(library)).call()) {
+      throw new IllegalStateException("library does not compile: " + diagnostics.getDiagnostics());
+    }
+    return compile(sources, List.of(new ApplicationProcessor(),
+        new io.crysknife.AfterBurnFactoryProcessor(), new io.crysknife.BeanManagerGeneratorProcessor()),
+        classes);
+  }
+
   private static Result compile(Map<String, String> sources,
       List<? extends javax.annotation.processing.Processor> processors) throws IOException {
+    return compile(sources, processors, null);
+  }
+
+  private static List<JavaFileObject> units(Map<String, String> sources) {
+    return sources.entrySet().stream()
+        .map(e -> new Source((e.getKey().contains("/") ? "" : "test/q/") + e.getKey() + ".java",
+            e.getValue()))
+        .collect(Collectors.toList());
+  }
+
+  private static Result compile(Map<String, String> sources,
+      List<? extends javax.annotation.processing.Processor> processors, Path library)
+      throws IOException {
     JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
     DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
     Path out = Files.createTempDirectory("crysknife-processor-test");
 
-    List<JavaFileObject> units = sources.entrySet().stream()
-        .map(e -> new Source((e.getKey().contains("/") ? "" : "test/q/") + e.getKey() + ".java",
-            e.getValue()))
-        .collect(Collectors.toList());
+    String classpath = System.getProperty("java.class.path")
+        + (library != null ? java.io.File.pathSeparator + library : "");
     List<String> options = new ArrayList<>(Arrays.asList("-proc:only", "-s", out.toString(), "-d",
-        out.toString(), "-classpath", System.getProperty("java.class.path")));
+        out.toString(), "-classpath", classpath));
 
     JavaCompiler.CompilationTask task =
-        compiler.getTask(null, null, diagnostics, options, null, units);
+        compiler.getTask(null, null, diagnostics, options, null, units(sources));
     task.setProcessors(processors);
 
     boolean success;
     String failure = "";
+    Thread thread = Thread.currentThread();
+    ClassLoader previous = thread.getContextClassLoader();
+    // the class path scan reads the processor's class loaders: the library is on the processor path
+    URLClassLoader processorPath = library == null ? null
+        : new URLClassLoader(new URL[] {library.toUri().toURL()}, previous);
     try {
+      if (processorPath != null) {
+        thread.setContextClassLoader(processorPath);
+      }
       success = task.call();
     } catch (RuntimeException e) {
       // the processor aborts generation by throwing once it has reported its errors
       success = false;
       failure = String.valueOf(e.getCause() != null ? e.getCause() : e);
+    } finally {
+      thread.setContextClassLoader(previous);
+      if (processorPath != null) {
+        processorPath.close();
+      }
     }
     List<String> errors = diagnostics.getDiagnostics().stream()
         .filter(d -> d.getKind() == Diagnostic.Kind.ERROR).map(d -> d.getMessage(null))
