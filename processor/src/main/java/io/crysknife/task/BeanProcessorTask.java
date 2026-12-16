@@ -16,6 +16,7 @@ package io.crysknife.task;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -139,12 +140,13 @@ public class BeanProcessorTask implements Task {
             TypeElement annotation =
                 elements.getTypeElement(iocGeneratorMetaCollectionEntry.getKey().annotation);
 
-            Set<VariableElement> elements = roundEnvironment.getElementsAnnotatedWith(annotation)
+            Set<VariableElement> annotated = roundEnvironment.getElementsAnnotatedWith(annotation)
                 .stream().filter(elm -> elm.getKind().isField())
                 .map(field -> MoreElements.asVariable(field)).collect(Collectors.toSet());
 
-            elements.addAll(iocContext
+            annotated.addAll(iocContext
                 .getFieldsByAnnotation(iocGeneratorMetaCollectionEntry.getKey().annotation));
+            List<VariableElement> elements = inDeclarationOrder(annotated);
 
             Set<IOCGenerator<VariableDefinition>> generators =
                 iocGeneratorMetaCollectionEntry.getValue().stream()
@@ -171,6 +173,19 @@ public class BeanProcessorTask implements Task {
             });
           });
         });
+  }
+
+  /**
+   * The fields by declaring type, then in the order they are declared, so that the generated code
+   * decorates them in that order on every build.
+   */
+  private static List<VariableElement> inDeclarationOrder(Set<VariableElement> fields) {
+    return fields.stream()
+        .sorted(Comparator
+            .comparing((VariableElement field) -> field.getEnclosingElement().toString())
+            .thenComparingInt(
+                field -> field.getEnclosingElement().getEnclosedElements().indexOf(field)))
+        .collect(Collectors.toList());
   }
 
   private void processTypeDecorators() {
