@@ -499,6 +499,50 @@ public class TemplateIntegrationTest {
             "Explicit stylesheet should set border-width to 2px");
     }
 
+    // ==================== Scoped styles ====================
+
+    private String style(String id, String property) {
+        return (String) js("return getComputedStyle(document.getElementById('" + id + "'))."
+            + property);
+    }
+
+    @Test
+    void scopedRulesStyleTheirOwnWidget() {
+        openPage("ScopedPage", "scoped-page");
+        assertEquals("rgb(255, 0, 0)", style("own-title", "color"));
+        assertEquals("rgb(255, 0, 0)", style("dynamic-title", "color"),
+            "an element added from Java inside the root is in the scope");
+    }
+
+    @Test
+    void scopedRulesDoNotReachNestedWidgets() {
+        openPage("ScopedPage", "scoped-page");
+        assertEquals("rgb(0, 0, 0)", style("plain-child-title", "color"),
+            "the page's .title must not reach inside a nested widget");
+        assertEquals(2L, js("return document.querySelectorAll('#scoped-page .sibling .title')"
+            + ".length"));
+        assertEquals("rgb(0, 0, 255),rgb(0, 0, 255)", js("return Array.from(document"
+            + ".querySelectorAll('#scoped-page .sibling .title'))"
+            + ".map(e => getComputedStyle(e).color).join(',')"),
+            "each sibling instance is styled by its own scope, not by the page");
+    }
+
+    @Test
+    void parentStylesTheNestedRoot() {
+        openPage("ScopedPage", "scoped-page");
+        assertEquals("3px", style("plain-child", "borderTopWidth"));
+        assertEquals("0px", style("plain-child-inner", "borderTopWidth"));
+    }
+
+    @Test
+    void wrapperKeepsParentMarkupInParentScope() {
+        openPage("ScopedPage", "scoped-page");
+        assertEquals("rgb(255, 0, 0)", style("projected-title", "color"));
+        assertEquals("rgb(255, 0, 0)", style("projected-deep", "color"));
+        assertEquals("700", style("projected-title", "fontWeight"),
+            "the wrapper's own rule applies to markup inside its root too");
+    }
+
     /**
      * A strict style-src blocks injected {@code <style>} elements; template CSS is installed as an
      * adopted stylesheet, which style-src does not govern, so it still applies.

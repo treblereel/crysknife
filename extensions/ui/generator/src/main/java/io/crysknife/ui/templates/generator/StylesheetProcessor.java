@@ -163,8 +163,8 @@ public class StylesheetProcessor {
         }
         String id = ScopedStyles.scopeAttribute(
                 iocContext.getGenerationContext().getProcessingEnvironment().getElementUtils(), type);
-        return "@scope ([" + id + "]) to (:scope [" + ScopedStyles.ROOT + "] > :not([" + id
-                + "])) {\n" + content + "\n}\n";
+        return "@scope ([" + id + "]) to (:scope [" + ScopedStyles.ROOT + "] > :not(["
+                + ScopedStyles.inAttribute(id) + "])) {\n" + content + "\n}\n";
     }
 
     /**

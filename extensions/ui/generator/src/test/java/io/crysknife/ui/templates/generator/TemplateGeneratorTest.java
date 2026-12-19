@@ -561,7 +561,10 @@ public class TemplateGeneratorTest {
         + "<div data-field='card'><p class='t'>x<b>y</b></p></div><span><i>z</i></span></div>"), ""));
     assertTrue(result.toString(), result.success);
     String generated = result.generatedSources();
-    assertTrue(generated, generated.contains("<p class=\\\"t\\\" " + scopeId("test.q.Page")));
+    assertTrue(generated, generated.contains("<p class=\\\"t\\\" " + scopeId("test.q.Page") + "-in"));
+    // the placeholder <div data-field='card'> may become a nested root: never a second scope root
+    assertFalse(generated, java.util.regex.Pattern.compile("<div data-field=\\\\\"card\\\\\"[^>]*"
+        + scopeId("test.q.Page") + "(?!-in)").matcher(generated).find());
     assertTrue(generated, generated.contains("<b>y</b>"));
     assertTrue(generated, generated.contains("<i>z</i>"));
   }
@@ -616,7 +619,7 @@ public class TemplateGeneratorTest {
     String id = scopeId("test.q.Page");
     String generated = result.generatedSources();
     assertTrue(generated, generated.contains("@layer crysknife.components {\\n@scope ([" + id
-        + "]) to (:scope [data-ck-root] > :not([" + id + "])) {\\n#styled { color: red; }"));
+        + "]) to (:scope [data-ck-root] > :not([" + id + "-in])) {\\n#styled { color: red; }"));
   }
 
   @Test

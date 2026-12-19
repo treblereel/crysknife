@@ -54,6 +54,7 @@ import io.crysknife.tests.gwt2.client.TemplateBeans.InjectedField;
 import io.crysknife.tests.gwt2.client.TemplateBeans.Parent;
 import io.crysknife.tests.gwt2.client.TemplateBeans.PrivateFields;
 import io.crysknife.tests.gwt2.client.TemplateBeans.Proxied;
+import io.crysknife.tests.gwt2.client.TemplateBeans.ScopedHost;
 import io.crysknife.tests.gwt2.client.TemplateBeans.Translated;
 import io.crysknife.tests.gwt2.client.TemplateBeans.WithElemento;
 import io.crysknife.tests.gwt2.client.UiBeans.ElementHolder;
@@ -285,6 +286,32 @@ public class App implements EntryPoint {
       child.click();
       check(bean.childClicks == 1, "child handler ran " + bean.childClicks + " times");
     });
+    scenario("templateScopedStyles", () -> {
+      ScopedHost bean = lookup(ScopedHost.class);
+      DomGlobal.document.body.appendChild(bean.getElement());
+      HTMLElement plainRoot = bean.plain.getElement();
+      String own = style(bean.own, "color");
+      String dynamic = style(bean.dynamic, "color");
+      String plainTitle = style((HTMLElement) plainRoot.querySelector(".title"), "color");
+      String plainBorder = style(plainRoot, "borderTopWidth");
+      String innerBorder = style((HTMLElement) plainRoot.querySelector(".inner"), "borderTopWidth");
+      bean.getElement().remove();
+      check("rgb(255, 0, 0)".equals(own), "own title " + own);
+      check("rgb(255, 0, 0)".equals(dynamic), "title added from Java " + dynamic);
+      check(!"rgb(255, 0, 0)".equals(plainTitle), "scoped rule reached a nested widget");
+      check("3px".equals(plainBorder), "nested root border " + plainBorder);
+      check("0px".equals(innerBorder), "nested inner border " + innerBorder);
+    });
+    scenario("templateScopedWrapper", () -> {
+      ScopedHost bean = lookup(ScopedHost.class);
+      DomGlobal.document.body.appendChild(bean.getElement());
+      check(bean.wrapper.getElement().contains(bean.projected), "markup not moved into wrapper");
+      String color = style(bean.projected, "color");
+      String weight = style(bean.projected, "fontWeight");
+      bean.getElement().remove();
+      check("rgb(255, 0, 0)".equals(color), "wrapped markup left the host scope, color " + color);
+      check("700".equals(weight), "wrapper rule missing, font-weight " + weight);
+    });
     scenario("templateProxiedBean", () -> {
       Proxied bean = lookup(Proxied.class);
       check(bean.bold() != null && bean.bold() == bean.getElement().querySelector("b"),
@@ -338,6 +365,14 @@ public class App implements EntryPoint {
 
   private <T> T lookup(Class<T> type) {
     return beanManager.lookupBean(type).getInstance();
+  }
+
+  /** A computed style property, through window.getComputedStyle (not declared in elemental2). */
+  private static String style(HTMLElement element, String property) {
+    Function computedStyle =
+        Js.uncheckedCast(Js.asPropertyMap(DomGlobal.window).get("getComputedStyle"));
+    return Js.asPropertyMap(computedStyle.call(DomGlobal.window, element)).getAsAny(property)
+        .asString();
   }
 
   private static void check(boolean condition, String message) {
