@@ -1718,8 +1718,11 @@ application's templates fail to render under enforcement, with an `IllegalStateE
 says so.
 
 Template stylesheets are adopted stylesheets (see [3.1](#31-basic-templated-bean)), so they work
-under a strict `style-src` as well. A `style="..."` attribute in template HTML is still an inline
-style, which `style-src` without `'unsafe-inline'` blocks; move such styles into the stylesheet.
+under a strict `style-src` as well. A `style="..."` attribute or a `<style>` element in template HTML
+is still an inline style, which `style-src` without `'unsafe-inline'` blocks; move such styles into
+the stylesheet. The build warns about them, naming the template and the elements. The processor option
+`-Acrysknife.inlineStyles` changes that: `error` fails the build (for an application served with a
+strict `style-src`), `ignore` turns the check off, `warn` is the default.
 
 ## 3.4. Crysknife UI Navigation
 Crysknfife offers a system for creating applications that have multiple bookmarkable pages.

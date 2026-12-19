@@ -70,6 +70,12 @@ public class ApplicationProcessor extends AbstractProcessor {
      */
     public static final String CSS_LAYER_OPTION = "crysknife.cssLayer";
 
+    /**
+     * What the template generator does with inline styles of templates, which a strict
+     * {@code style-src} blocks: {@code warn} (the default), {@code error} or {@code ignore}.
+     */
+    public static final String INLINE_STYLES_OPTION = "crysknife.inlineStyles";
+
     @Override
     public SourceVersion getSupportedSourceVersion() {
         return SourceVersion.latestSupported();
@@ -77,7 +83,7 @@ public class ApplicationProcessor extends AbstractProcessor {
 
     @Override
     public Set<String> getSupportedOptions() {
-        return Set.of(PlatformSelector.OPTION, CSS_LAYER_OPTION);
+        return Set.of(PlatformSelector.OPTION, CSS_LAYER_OPTION, INLINE_STYLES_OPTION);
     }
 
     @Override
