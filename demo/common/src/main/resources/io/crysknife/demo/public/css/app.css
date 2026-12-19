@@ -20,6 +20,22 @@
   --ck-note-border: #2b9af3;
 }
 
+/* Dark values: PatternFly's dark tokens where one fits the role. */
+:root.pf-v6-theme-dark {
+  --ck-text: var(--pf-t--global--text--color--regular);
+  --ck-text-secondary: var(--pf-t--global--text--color--regular);
+  --ck-text-label: var(--pf-t--global--text--color--subtle);
+  --ck-text-muted: var(--pf-t--global--text--color--subtle);
+  --ck-text-faint: #808080;
+  --ck-surface: var(--pf-t--global--background--color--primary--default);
+  --ck-surface-alt: var(--pf-t--global--background--color--secondary--default);
+  --ck-surface-sunken: var(--pf-t--global--background--color--tertiary--default);
+  --ck-border: var(--pf-t--global--border--color--default);
+  --ck-border-strong: #5c5c5c;
+  --ck-accent: var(--pf-t--global--text--color--link--default);
+  --ck-note-surface: #1b2a3a;
+}
+
 /* === Snackbar Toast === */
 
 #snackbar {

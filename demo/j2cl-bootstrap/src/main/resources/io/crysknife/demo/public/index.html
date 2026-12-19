@@ -32,6 +32,15 @@
               integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
         <link rel="stylesheet" href="css/app.css">
 
+        <!-- The theme, set before anything is painted: the stored choice (DemoShell's switch), else the system's. -->
+        <script>
+            (function () {
+                var stored = null;
+                try { stored = localStorage.getItem('ck-theme'); } catch (e) { /* storage disabled */ }
+                var dark = stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+                document.documentElement.classList.toggle('pf-v6-theme-dark', dark);
+            })();
+        </script>
         <script>window.Prism = window.Prism || {}; Prism.manual = true;</script>
         <script src='demo-j2cl.js' defer></script>
         <script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/prism.min.js" defer
