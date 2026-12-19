@@ -48,10 +48,16 @@
   border-radius: 6px;
   padding: 16px;
   position: fixed;
-  z-index: 1;
+  /* above the page: PatternFly's main container is z-index 100 (--pf-t--global--z-index--xs) */
+  z-index: var(--pf-t--global--z-index--2xl, 600);
   left: 50%;
   bottom: 30px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+/* On the dark page the dark toast needs an edge: a 1px ring (no size change) and a deeper shadow. */
+:root.pf-v6-theme-dark #snackbar {
+  box-shadow: 0 0 0 1px var(--ck-border-strong), 0 4px 16px rgba(0, 0, 0, 0.6);
 }
 
 #snackbar.show {
