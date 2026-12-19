@@ -76,6 +76,17 @@
   to {bottom: 0; opacity: 0;}
 }
 
+/*
+ * patternfly-java places tooltips with CSS anchor positioning: the trigger gets anchor-name, the
+ * tooltip position-anchor and the modifier pf-m-css-positioning. PatternFly 6.5.2's CSS has no
+ * rules for that modifier, so without these the tooltip opens in the top-left corner.
+ */
+.pf-v6-c-tooltip.pf-m-css-positioning { inset: auto; position-try-fallbacks: flip-block, flip-inline; }
+.pf-v6-c-tooltip.pf-m-css-positioning.pf-m-top { position-area: top center; }
+.pf-v6-c-tooltip.pf-m-css-positioning.pf-m-bottom { position-area: bottom center; }
+.pf-v6-c-tooltip.pf-m-css-positioning.pf-m-left { position-area: center left; }
+.pf-v6-c-tooltip.pf-m-css-positioning.pf-m-right { position-area: center right; }
+
 /* === Landing Page === */
 
 /* Hero — stays dark, but warmer */
