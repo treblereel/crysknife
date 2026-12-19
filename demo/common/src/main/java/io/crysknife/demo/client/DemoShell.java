@@ -22,18 +22,16 @@ import elemental2.dom.DomGlobal;
 import elemental2.dom.HTMLAnchorElement;
 import elemental2.dom.HTMLDivElement;
 import elemental2.dom.HTMLElement;
+import elemental2.webstorage.WebStorageWindow;
 import io.crysknife.demo.client.events.Address;
 import io.crysknife.demo.client.events.User;
 import io.crysknife.ui.navigation.client.Navigation;
-import jsinterop.base.Js;
 import org.patternfly.component.button.Button;
 import org.patternfly.component.page.PageMain;
 import org.patternfly.component.page.PageSidebar;
 
 import static org.jboss.elemento.Elements.body;
 import static org.patternfly.component.button.Button.button;
-import static org.patternfly.icon.IconSets.fas.moon;
-import static org.patternfly.icon.IconSets.fas.sun;
 import static org.patternfly.component.navigation.ExpandableNavigationGroup.expandableNavigationGroup;
 import static org.patternfly.component.navigation.Navigation.navigation;
 import static org.patternfly.component.navigation.NavigationItem.navigationItem;
@@ -49,6 +47,8 @@ import static org.patternfly.component.page.PageMain.pageMain;
 import static org.patternfly.component.page.PageSidebar.pageSidebar;
 import static org.patternfly.component.page.PageSidebarBody.pageSidebarBody;
 import static org.patternfly.component.title.Title.title;
+import static org.patternfly.icon.IconSets.fas.moon;
+import static org.patternfly.icon.IconSets.fas.sun;
 import static org.patternfly.style.Size.lg;
 
 /**
@@ -134,9 +134,8 @@ public class DemoShell {
         toggle.onClick((e, b) -> {
             boolean dark = DomGlobal.document.documentElement.classList.toggle(DARK_THEME);
             try {
-                // Storage's named properties are its items; elemental2-dom has no localStorage
-                Js.asPropertyMap(Js.asPropertyMap(DomGlobal.window).get("localStorage"))
-                    .set(THEME_KEY, dark ? "dark" : "light");
+                WebStorageWindow.of(DomGlobal.window).localStorage
+                    .setItem(THEME_KEY, dark ? "dark" : "light");
             } catch (Exception ignored) {
                 // storage disabled: the choice lasts for this page only
             }

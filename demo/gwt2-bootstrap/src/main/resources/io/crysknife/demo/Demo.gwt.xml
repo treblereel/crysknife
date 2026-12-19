@@ -15,6 +15,7 @@
   <inherits name="io.crysknife.ui.websocket.CrysknifeWebSocket"/>
   <inherits name="org.patternfly.Components"/>
   <inherits name="org.patternfly.Icons"/>
+  <inherits name="elemental2.webstorage.WebStorage"/>
 
   <source path="client"/>
   <public path="public"/>
