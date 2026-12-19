@@ -522,6 +522,84 @@ public class TemplateGeneratorTest {
     assertTrue(result.toString(), result.hasError("Closure.gss"));
   }
 
+  // ------------------------------------------------------------------ inline styles
+
+  private static TemplateTestCompiler.Result compile(String pageSource, String option) {
+    return TemplateTestCompiler.compile(Map.of("App", APP, "Page", pageSource), List.of(option));
+  }
+
+  /** A style attribute is an inline style, a violation of a style-src CSP without 'unsafe-inline'. */
+  @Test
+  public void styleAttributeIsWarned() {
+    TemplateTestCompiler.Result result = compile(page(
+        inline("<div data-field='root'><p class='a' style='color: red'>x</p></div>"), ""));
+    assertTrue(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasWarning("style-src"));
+    assertTrue(result.toString(), result.hasWarning("style attribute of <p class=\"a\">"));
+  }
+
+  @Test
+  public void styleAttributeOfTheRootIsWarned() {
+    TemplateTestCompiler.Result result = compile(page(
+        inline("<div data-field='root' style='color: red'></div>"), ""));
+    assertTrue(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasWarning("style attribute of <div data-field=\"root\">"));
+  }
+
+  @Test
+  public void styleElementIsWarned() {
+    TemplateTestCompiler.Result result = compile(page(
+        inline("<div data-field='root'><style>p { color: red; }</style></div>"), ""));
+    assertTrue(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasWarning("<style> element"));
+  }
+
+  /** All inline styles of a template are reported in one warning, with their number. */
+  @Test
+  public void inlineStylesAreCountedInOneWarning() {
+    TemplateTestCompiler.Result result = compile(page(
+        inline("<div data-field='root'><p style='a:b'></p><i style='a:b'></i></div>"), ""));
+    assertEquals(result.toString(), 1,
+        result.warnings.stream().filter(w -> w.contains("style-src")).count());
+    assertTrue(result.toString(), result.hasWarning("2 inline styles"));
+  }
+
+  @Test
+  public void templateWithoutInlineStylesIsNotWarned() {
+    TemplateTestCompiler.Result result = compile(page(inline("<div data-field='root'><p>x</p></div>"),
+        ""));
+    assertTrue(result.toString(), result.success);
+    assertFalse(result.toString(), result.hasWarning("style-src"));
+  }
+
+  @Test
+  public void inlineStylesAreErrorsWithTheErrorOption() {
+    TemplateTestCompiler.Result result = compile(page(
+        inline("<div data-field='root'><p style='color: red'>x</p></div>"), ""),
+        "-Acrysknife.inlineStyles=error");
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("style-src"));
+    assertFalse(result.toString(), result.hasWarning("crysknife.inlineStyles"));
+  }
+
+  @Test
+  public void inlineStylesAreIgnoredWithTheIgnoreOption() {
+    TemplateTestCompiler.Result result = compile(page(
+        inline("<div data-field='root'><p style='color: red'>x</p></div>"), ""),
+        "-Acrysknife.inlineStyles=ignore");
+    assertTrue(result.toString(), result.success);
+    assertFalse(result.toString(), result.hasWarning("style-src"));
+  }
+
+  @Test
+  public void unknownInlineStylesOptionIsReported() {
+    TemplateTestCompiler.Result result = compile(page(inline("<div data-field='root'></div>"), ""),
+        "-Acrysknife.inlineStyles=loud");
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("crysknife.inlineStyles"));
+    assertTrue(result.toString(), result.hasError("loud"));
+  }
+
   // ------------------------------------------------------------------ data fields
 
   /**
