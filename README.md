@@ -1719,8 +1719,13 @@ says so.
 
 Template stylesheets are adopted stylesheets (see [3.1](#31-basic-templated-bean)), so they work
 under a strict `style-src` as well. A `style="..."` attribute or a `<style>` element in template HTML
-is still an inline style, which `style-src` without `'unsafe-inline'` blocks; move such styles into
-the stylesheet. The build warns about them, naming the template and the elements. The processor option
+is still an inline style. Under `style-src` without `'unsafe-inline'` each one is a violation, reported
+in the console (and to `report-uri`) every time the template is rendered. A `<style>` element is
+blocked. Whether a `style` attribute is blocked depends on the browser: Chrome applies the style
+attributes of a template, which is rendered by importing a `<template>` element, but still reports
+them, while it blocks style attributes set through `innerHTML` or `setAttribute`. Move such styles
+into the stylesheet, or set them from Java through `element.style`, which is no violation. The build
+warns about them, naming the template and the elements. The processor option
 `-Acrysknife.inlineStyles` changes that: `error` fails the build (for an application served with a
 strict `style-src`), `ignore` turns the check off, `warn` is the default.
 

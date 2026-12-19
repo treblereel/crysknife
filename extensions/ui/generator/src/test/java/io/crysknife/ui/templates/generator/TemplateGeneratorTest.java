@@ -528,7 +528,7 @@ public class TemplateGeneratorTest {
     return TemplateTestCompiler.compile(Map.of("App", APP, "Page", pageSource), List.of(option));
   }
 
-  /** A style attribute is an inline style, which a style-src CSP without 'unsafe-inline' blocks. */
+  /** A style attribute is an inline style, a violation of a style-src CSP without 'unsafe-inline'. */
   @Test
   public void styleAttributeIsWarned() {
     TemplateTestCompiler.Result result = compile(page(

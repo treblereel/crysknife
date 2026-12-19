@@ -24,9 +24,12 @@ import io.crysknife.ApplicationProcessor;
 import io.crysknife.generator.context.IOCContext;
 
 /**
- * Reports inline styles of a template ({@code style} attributes and {@code <style>} elements):
- * a {@code style-src} Content Security Policy without {@code 'unsafe-inline'} blocks them at run
- * time, while template stylesheets, installed as adopted stylesheets, are not blocked.
+ * Reports inline styles of a template ({@code style} attributes and {@code <style>} elements).
+ * Under a {@code style-src} Content Security Policy without {@code 'unsafe-inline'} each is a
+ * violation, reported on every render: {@code <style>} elements are blocked, and so are
+ * {@code style} attributes in some browsers (Chrome applies those of a template, imported from a
+ * {@code <template>} element, but still reports them). Template stylesheets, installed as adopted
+ * stylesheets, are no violation.
  */
 final class InlineStyleChecker {
 
@@ -37,8 +40,10 @@ final class InlineStyleChecker {
     /** How many inline styles a report names before it stops listing them. */
     private static final int LISTED = 3;
 
-    private static final String MESSAGE = "%s has %s (%s), which a style-src Content Security "
-            + "Policy without 'unsafe-inline' blocks; move them into the template stylesheet, or "
+    private static final String MESSAGE = "%s has %s (%s): under a style-src Content Security "
+            + "Policy without 'unsafe-inline' each is a violation, and <style> elements (style "
+            + "attributes too, depending on the browser) are blocked; move them into the template "
+            + "stylesheet, or "
             + "pass -A" + ApplicationProcessor.INLINE_STYLES_OPTION + "=ignore";
 
     private static final String INVALID_MODE = "Invalid -A"

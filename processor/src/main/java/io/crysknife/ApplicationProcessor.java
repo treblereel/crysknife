@@ -72,7 +72,8 @@ public class ApplicationProcessor extends AbstractProcessor {
 
     /**
      * What the template generator does with inline styles of templates, which a strict
-     * {@code style-src} blocks: {@code warn} (the default), {@code error} or {@code ignore}.
+     * {@code style-src} reports as violations: {@code warn} (the default), {@code error} or
+     * {@code ignore}.
      */
     public static final String INLINE_STYLES_OPTION = "crysknife.inlineStyles";
 
