@@ -522,6 +522,88 @@ public class TemplateGeneratorTest {
     assertTrue(result.toString(), result.hasError("Closure.gss"));
   }
 
+  // ------------------------------------------------------------------ scoped styles
+
+  /** The scope attribute of a bean: data-ck- and 8 hex digits of the SHA-256 of its binary name. */
+  private static String scopeId(String binaryName) throws Exception {
+    byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(binaryName.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    return "data-ck-" + java.util.HexFormat.of().formatHex(hash).substring(0, 8);
+  }
+
+  private static String scopedInline(String html) {
+    return "@Templated(inline = \"" + html.replace("\"", "\\\"") + "\", scoped = true)";
+  }
+
+  @Test
+  public void everyTemplateRootIsMarked() throws Exception {
+    TemplateTestCompiler.Result result = compile(page(inline("<div data-field='root'></div>"), ""));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains("data-ck-root"));
+    assertFalse(generated, generated.contains(scopeId("test.q.Page")));
+  }
+
+  @Test
+  public void scopedRootCarriesScopeAttribute() throws Exception {
+    TemplateTestCompiler.Result result =
+        compile(page(scopedInline("<div data-field='root'></div>"), ""));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains("data-ck-root"));
+    assertTrue(generated, generated.contains(scopeId("test.q.Page")));
+  }
+
+  /** Markup inside a data-field element may be moved into a nested wrapper; it keeps the scope. */
+  @Test
+  public void dataFieldChildrenOfScopedBeanAreStamped() throws Exception {
+    TemplateTestCompiler.Result result = compile(page(scopedInline("<div data-field='root'>"
+        + "<div data-field='card'><p class='t'>x<b>y</b></p></div><span><i>z</i></span></div>"), ""));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains("<p class=\\\"t\\\" " + scopeId("test.q.Page")));
+    assertTrue(generated, generated.contains("<b>y</b>"));
+    assertTrue(generated, generated.contains("<i>z</i>"));
+  }
+
+  @Test
+  public void scopeIdIsStablePerBean() throws Exception {
+    String other = IMPORTS + "@Singleton " + scopedInline("<div data-field='root'></div>") + "\n"
+        + "public class Other implements IsElement<HTMLDivElement> {\n"
+        + "  @Inject @DataField HTMLDivElement root;\n"
+        + "  @Override public HTMLDivElement getElement() { return root; }\n}\n";
+    String app = "package test.q;\nimport jakarta.inject.Inject;\n"
+        + "import io.crysknife.annotation.Application;\n"
+        + "@Application public class App { @Inject public Page page; @Inject public Other other; }\n";
+    String page = page(scopedInline("<div data-field='root'></div>"), "");
+    String first = TemplateTestCompiler.compile(Map.of("App", app, "Page", page, "Other", other))
+        .generatedSources();
+    String second = TemplateTestCompiler.compile(Map.of("App", app, "Page", page, "Other", other))
+        .generatedSources();
+    assertTrue(first, first.contains(scopeId("test.q.Page")));
+    assertTrue(first, first.contains(scopeId("test.q.Other")));
+    assertFalse(scopeId("test.q.Page").equals(scopeId("test.q.Other")));
+    assertTrue(second, second.contains(scopeId("test.q.Page")));
+  }
+
+  @Test
+  public void scopedFragmentRootIsStamped() throws Exception {
+    TemplateTestCompiler.Result result = compile(page(
+        "@Templated(value = \"Fragments.html#sec\", scoped = true)", "@DataField(\"sec\")",
+        "HTMLDivElement", ""));
+    assertTrue(result.toString(), result.success);
+    assertTrue(result.generatedSources(),
+        result.generatedSources().contains(scopeId("test.q.Page")));
+  }
+
+  @Test
+  public void reservedAttributeOnRootIsReported() {
+    TemplateTestCompiler.Result result =
+        compile(page(inline("<div data-field='root' data-ck-root></div>"), ""));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("data-ck-root"));
+  }
+
   // ------------------------------------------------------------------ inline styles
 
   private static TemplateTestCompiler.Result compile(String pageSource, String option) {
