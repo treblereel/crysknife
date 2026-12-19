@@ -21,7 +21,7 @@ import io.crysknife.client.IsElement;
 import io.crysknife.ui.templates.client.annotation.DataField;
 import io.crysknife.ui.templates.client.annotation.Templated;
 
-/** A scoped widget used twice on the scoped page; it uses the same class name as the page. */
+/** A scoped widget used twice on the scoped page; its CSS uses the same .title class as the page. */
 @Dependent
 @Templated(scoped = true)
 public class ScopedSibling implements IsElement<HTMLDivElement> {

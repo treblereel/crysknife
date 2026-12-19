@@ -25,11 +25,11 @@ import javax.lang.model.util.Elements;
 /**
  * Marks template roots for {@code @Templated(scoped = true)}: every root gets {@value #ROOT}, the
  * lower bound of every scoped widget; a scoped bean's root gets its scope attribute
- * ({@code data-ck-<id>}). The direct element children of its data-field elements get
- * {@code data-ck-<id>-in}: a nested wrapper widget may take them in, and the lower bound lets them
- * stay in this bean's scope. It is a separate attribute because a data-field element may itself be
- * a placeholder whose attributes are copied onto a nested root, which must not become a second
- * scope root.
+ * ({@code data-ck-<id>}). Every other element of its template gets {@code data-ck-<id>-in}: a
+ * nested wrapper widget may take in the markup of its placeholder (found by data-field or by id),
+ * and the lower bound lets that markup stay in this bean's scope. It is a separate attribute
+ * because a placeholder's attributes are copied onto the nested root, which must not become a
+ * second scope root.
  */
 final class ScopedStyles {
 
@@ -69,9 +69,9 @@ final class ScopedStyles {
         }
         String scope = scopeAttribute(elements, bean);
         mark(bean, root, scope);
-        for (org.jsoup.nodes.Element dataField : root.select("[data-field]")) {
-            for (org.jsoup.nodes.Element child : dataField.children()) {
-                child.attr(inAttribute(scope), "");
+        for (org.jsoup.nodes.Element element : root.getAllElements()) {
+            if (element != root) {
+                element.attr(inAttribute(scope), "");
             }
         }
     }

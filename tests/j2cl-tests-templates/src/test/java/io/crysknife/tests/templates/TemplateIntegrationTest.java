@@ -527,6 +527,14 @@ public class TemplateIntegrationTest {
             "each sibling instance is styled by its own scope, not by the page");
     }
 
+    /** Selectors without :scope are relative to the root: they cannot name the root itself. */
+    @Test
+    void onlyScopeSelectsTheRoot() {
+        openPage("ScopedPage", "scoped-page");
+        assertEquals("0px", style("scoped-page", "borderTopWidth"));
+        assertEquals("4px", style("scoped-page", "paddingLeft"));
+    }
+
     @Test
     void parentStylesTheNestedRoot() {
         openPage("ScopedPage", "scoped-page");

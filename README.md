@@ -1423,13 +1423,18 @@ public class LoginForm implements IsElement<HTMLDivElement> { ... }
 * markup of the bean's template that a nested wrapper widget takes in (an empty root, which gets the
   children of its placeholder) stays in the bean's scope; the wrapper's own scoped rules apply to it
   as well;
-* `:scope` is the root of the widget: `:scope { padding: 8px; }`.
+* `:scope` is the root of the widget: `:scope { padding: 8px; }`;
+* a selector without `:scope` (or `&`) is relative to the root: it matches only elements inside it.
+  It cannot name the root itself (`.login-form { ... }` on the root `<div class="login-form">` no
+  longer applies; write `:scope { ... }`), nor start from an ancestor of the root
+  (`.theme-dark .title` no longer applies; write `.theme-dark :scope .title`). Check these rules when
+  you turn `scoped` on for an existing stylesheet.
 
 It is built on CSS `@scope`, inside the components layer:
 `@layer crysknife.components { @scope ([data-ck-<id>]) to (:scope [data-ck-root] > :not([data-ck-<id>-in])) { ... } }`.
 The generator puts `data-ck-root` on the root of every `@Templated` bean, `data-ck-<id>` (from the
-bean's class name) on the root of a scoped one, and `data-ck-<id>-in` on the direct children of its
-`data-field` elements. These attributes are reserved; a template root that already has one fails the
+bean's class name) on the root of a scoped one, and `data-ck-<id>-in` on every other element of its
+template. These attributes are reserved; a template root that already has one fails the
 build. Selectors inside `@scope` get no extra specificity (`:scope` counts as a class), and page CSS
 outside layers still overrides them.
 

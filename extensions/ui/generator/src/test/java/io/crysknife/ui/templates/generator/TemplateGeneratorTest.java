@@ -554,9 +554,9 @@ public class TemplateGeneratorTest {
     assertTrue(generated, generated.contains(scopeId("test.q.Page")));
   }
 
-  /** Markup inside a data-field element may be moved into a nested wrapper; it keeps the scope. */
+  /** Markup of a scoped template may be moved into a nested wrapper; it keeps the scope. */
   @Test
-  public void dataFieldChildrenOfScopedBeanAreStamped() throws Exception {
+  public void templateMarkupOfScopedBeanIsStamped() throws Exception {
     TemplateTestCompiler.Result result = compile(page(scopedInline("<div data-field='root'>"
         + "<div data-field='card'><p class='t'>x<b>y</b></p></div><span><i>z</i></span></div>"), ""));
     assertTrue(result.toString(), result.success);
@@ -565,8 +565,18 @@ public class TemplateGeneratorTest {
     // the placeholder <div data-field='card'> may become a nested root: never a second scope root
     assertFalse(generated, java.util.regex.Pattern.compile("<div data-field=\\\\\"card\\\\\"[^>]*"
         + scopeId("test.q.Page") + "(?!-in)").matcher(generated).find());
-    assertTrue(generated, generated.contains("<b>y</b>"));
-    assertTrue(generated, generated.contains("<i>z</i>"));
+    assertTrue(generated, generated.contains("<b " + scopeId("test.q.Page") + "-in"));
+    assertTrue(generated, generated.contains("<i " + scopeId("test.q.Page") + "-in"));
+  }
+
+  /** A data field may be found by id: markup inside such a placeholder keeps the scope too. */
+  @Test
+  public void markupOfIdResolvedPlaceholderIsStamped() throws Exception {
+    TemplateTestCompiler.Result result = compile(page(scopedInline("<div data-field='root'>"
+        + "<section><div id='card'><p class='t'>x</p></div></section></div>"), ""));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains("<p class=\\\"t\\\" " + scopeId("test.q.Page") + "-in"));
   }
 
   @Test
