@@ -22,6 +22,7 @@ import elemental2.dom.DomGlobal;
 import elemental2.dom.HTMLAnchorElement;
 import elemental2.dom.HTMLDivElement;
 import elemental2.dom.HTMLElement;
+import elemental2.dom.MediaQueryList;
 import elemental2.webstorage.WebStorageWindow;
 import io.crysknife.demo.client.events.Address;
 import io.crysknife.demo.client.events.User;
@@ -138,6 +139,7 @@ public class DemoShell {
     /**
      * The light / dark switch. The host page's early script has already set the theme class on
      * {@code <html>} (stored choice, else the system's); this button flips it and stores the choice.
+     * With no stored choice, a change of the system's theme is applied at once.
      */
     private Button themeToggle() {
         Button toggle = button().plain();
@@ -153,7 +155,24 @@ public class DemoShell {
             }
             showThemeState(b);
         });
+        // Until the user picks a theme, follow the system's while the page is open too.
+        MediaQueryList system = DomGlobal.window.matchMedia("(prefers-color-scheme: dark)");
+        system.addEventListener("change", e -> {
+            if (storedTheme() == null) {
+                DomGlobal.document.documentElement.classList.toggle(DARK_THEME, system.matches);
+                showThemeState(toggle);
+            }
+        });
         return toggle;
+    }
+
+    /** The stored choice, or null when there is none or storage is disabled. */
+    private static String storedTheme() {
+        try {
+            return WebStorageWindow.of(DomGlobal.window).localStorage.getItem(THEME_KEY);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private void showThemeState(Button toggle) {
