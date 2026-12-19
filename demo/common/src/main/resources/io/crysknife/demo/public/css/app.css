@@ -1,3 +1,25 @@
+/*
+ * The demo palette. Every themed colour below reads one of these properties; the dark
+ * theme (the class pf-v6-theme-dark on <html>, which also switches PatternFly) overrides
+ * them. The hero, the CTA banner, the toast and the code insets stay dark in both themes
+ * and keep literal colours.
+ */
+:root {
+  --ck-text: #1e293b;
+  --ck-text-secondary: #334155;
+  --ck-text-label: #475569;
+  --ck-text-muted: #64748b;
+  --ck-text-faint: #cbd5e1;
+  --ck-surface: #fff;
+  --ck-surface-alt: #f8fafc;
+  --ck-surface-sunken: #f1f5f9;
+  --ck-border: #e2e8f0;
+  --ck-border-strong: #cbd5e1;
+  --ck-accent: #2563eb;
+  --ck-note-surface: #f0f7ff;
+  --ck-note-border: #2b9af3;
+}
+
 /* === Snackbar Toast === */
 
 #snackbar {
@@ -99,8 +121,8 @@
 .ck-ecosystem {
   padding: 1.5rem 2rem;
   text-align: center;
-  border-bottom: 1px solid #e2e8f0;
-  background: #f8fafc;
+  border-bottom: 1px solid var(--ck-border);
+  background: var(--ck-surface-alt);
 }
 
 .ck-ecosystem__pills {
@@ -116,8 +138,8 @@
   display: inline-block;
   padding: 0.3rem 0.85rem;
   border-radius: 999px;
-  border: 1px solid #cbd5e1;
-  color: #64748b;
+  border: 1px solid var(--ck-border-strong);
+  color: var(--ck-text-muted);
   font-size: 0.78rem;
   font-weight: 500;
 }
@@ -125,7 +147,7 @@
 /* Selling Points (3 pillars) */
 .ck-pillars {
   padding: 3.5rem 2rem;
-  background: #fff;
+  background: var(--ck-surface);
 }
 
 .ck-pillars__grid {
@@ -140,14 +162,14 @@
   text-align: center;
   padding: 2rem 1.5rem;
   border-radius: 8px;
-  border: 1px solid #e2e8f0;
-  background: #fff;
+  border: 1px solid var(--ck-border);
+  background: var(--ck-surface);
 }
 
 .ck-pillar__icon {
   font-size: 1.8rem;
   margin-bottom: 0.75rem;
-  color: #2563eb;
+  color: var(--ck-accent);
   font-weight: 700;
 }
 
@@ -155,12 +177,12 @@
   font-size: 1.1rem;
   font-weight: 600;
   margin: 0 0 0.6rem;
-  color: #1e293b;
+  color: var(--ck-text);
 }
 
 .ck-pillar p {
   font-size: 0.88rem;
-  color: #64748b;
+  color: var(--ck-text-muted);
   line-height: 1.6;
   margin: 0;
 }
@@ -176,22 +198,22 @@
 .ck-features-heading h2 {
   font-size: 1.8rem;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--ck-text);
   margin: 0 0 0.5rem;
 }
 
 .ck-features-heading p {
-  color: #64748b;
+  color: var(--ck-text-muted);
   font-size: 0.95rem;
 }
 
 .ck-feature-section {
   padding: 3rem 2rem;
-  background: #fff;
+  background: var(--ck-surface);
 }
 
 .ck-feature-section--alt {
-  background: #f8fafc;
+  background: var(--ck-surface-alt);
 }
 
 .ck-feature {
@@ -204,12 +226,12 @@
   font-weight: 600;
   text-align: center;
   margin: 0 0 0.5rem;
-  color: #1e293b;
+  color: var(--ck-text);
 }
 
 .ck-feature__desc {
   text-align: center;
-  color: #64748b;
+  color: var(--ck-text-muted);
   margin: 0 0 1.5rem;
   font-size: 0.92rem;
   line-height: 1.5;
@@ -231,18 +253,18 @@
 .ck-code-block {
   border-radius: 6px;
   overflow: hidden;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ck-border);
   display: flex;
   flex-direction: column;
 }
 
 .ck-code-block__tab {
-  background: #f1f5f9;
-  color: #64748b;
+  background: var(--ck-surface-sunken);
+  color: var(--ck-text-muted);
   padding: 0.4rem 1rem;
   font-size: 0.78rem;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--ck-border);
 }
 
 .ck-code-block pre {
@@ -286,8 +308,8 @@
 /* Highlight Cards */
 .ck-highlights-section {
   padding: 3.5rem 2rem;
-  border-top: 1px solid #e2e8f0;
-  background: #f8fafc;
+  border-top: 1px solid var(--ck-border);
+  background: var(--ck-surface-alt);
 }
 
 .ck-highlights {
@@ -305,14 +327,14 @@
   text-align: center;
   padding: 1.5rem 1rem;
   border-radius: 8px;
-  border: 1px solid #e2e8f0;
-  background: #fff;
+  border: 1px solid var(--ck-border);
+  background: var(--ck-surface);
 }
 
 .ck-highlight-card__icon {
   font-size: 1.8rem;
   margin-bottom: 0.75rem;
-  color: #2563eb;
+  color: var(--ck-accent);
   font-weight: 700;
 }
 
@@ -320,12 +342,12 @@
   font-size: 1rem;
   font-weight: 600;
   margin: 0 0 0.5rem;
-  color: #1e293b;
+  color: var(--ck-text);
 }
 
 .ck-highlight-card p {
   font-size: 0.85rem;
-  color: #64748b;
+  color: var(--ck-text-muted);
   line-height: 1.6;
   margin: 0;
 }
@@ -333,11 +355,11 @@
 /* Detail Sections */
 .ck-detail-section {
   padding: 4rem 2rem;
-  background: #fff;
+  background: var(--ck-surface);
 }
 
 .ck-detail-section--alt {
-  background: #f8fafc;
+  background: var(--ck-surface-alt);
 }
 
 .ck-detail {
@@ -349,11 +371,11 @@
   font-size: 1.8rem;
   font-weight: 600;
   margin: 0 0 0.75rem;
-  color: #1e293b;
+  color: var(--ck-text);
 }
 
 .ck-detail > p {
-  color: #64748b;
+  color: var(--ck-text-muted);
   line-height: 1.7;
   margin: 0 0 2rem;
   max-width: 800px;
@@ -370,7 +392,7 @@
 /* Getting Started */
 .ck-getting-started-section {
   padding: 4rem 2rem;
-  background: #f8fafc;
+  background: var(--ck-surface-alt);
 }
 
 .ck-getting-started {
@@ -383,11 +405,11 @@
   font-size: 1.8rem;
   font-weight: 600;
   margin: 0 0 0.5rem;
-  color: #1e293b;
+  color: var(--ck-text);
 }
 
 .ck-getting-started > p {
-  color: #64748b;
+  color: var(--ck-text-muted);
   margin: 0 0 2rem;
   font-size: 0.95rem;
 }
@@ -445,28 +467,28 @@
 .demo-playground {
     margin-top: 20px;
     padding: 20px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--ck-surface-alt);
+    border: 1px solid var(--ck-border);
     border-radius: 6px;
 }
 
 .demo-playground .pf-v6-c-form__label {
     display: block;
     margin-bottom: 6px;
-    color: #475569;
+    color: var(--ck-text-label);
     font-size: 0.85rem;
     font-weight: 500;
 }
 
 .demo-playground input[disabled].pf-v6-c-form-control {
     opacity: 1;
-    color: #1e293b;
+    color: var(--ck-text);
 }
 
 .demo-playground .pf-v6-c-form-control {
-    background: #fff;
-    border: 1px solid #cbd5e1;
-    color: #1e293b;
+    background: var(--ck-surface);
+    border: 1px solid var(--ck-border-strong);
+    color: var(--ck-text);
 }
 
 .demo-playground .pf-v6-c-button {
@@ -477,19 +499,19 @@
 .demo-result {
     margin-top: 12px;
     padding: 10px 12px;
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    background: var(--ck-surface);
+    border: 1px solid var(--ck-border);
     border-radius: 4px;
     min-height: 20px;
-    color: #334155;
+    color: var(--ck-text-secondary);
     font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
     font-size: 0.85rem;
 }
 
 textarea.demo-result {
     resize: vertical;
-    background: #fff;
-    color: #334155;
+    background: var(--ck-surface);
+    color: var(--ck-text-secondary);
 }
 
 /* === Inner-page code blocks (prettyprint / Prism) === */
@@ -499,7 +521,7 @@ pre[class*="language-"] {
     margin: 0 0 1rem;
     padding: 1rem;
     background: #1e293b;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--ck-border);
     border-radius: 6px;
     color: #e2e8f0;
     font-size: 0.8rem;
@@ -522,7 +544,7 @@ pre[class*="language-"] {
 .ck-notfound__code {
   font-size: 8rem;
   font-weight: 700;
-  color: #cbd5e1;
+  color: var(--ck-text-faint);
   line-height: 1;
   margin-bottom: 1rem;
 }
@@ -530,12 +552,12 @@ pre[class*="language-"] {
 .ck-notfound h2 {
   font-size: 1.8rem;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--ck-text);
   margin: 0 0 0.75rem;
 }
 
 .ck-notfound p {
-  color: #64748b;
+  color: var(--ck-text-muted);
   margin: 0 0 2rem;
   font-size: 1rem;
 }
@@ -552,8 +574,8 @@ pre[class*="language-"] {
 
 .ck-platform-note {
   padding: 0.75rem 1rem;
-  border-left: 3px solid #2b9af3;
-  background: #f0f7ff;
+  border-left: 3px solid var(--ck-note-border);
+  background: var(--ck-note-surface);
 }
 
 /*
