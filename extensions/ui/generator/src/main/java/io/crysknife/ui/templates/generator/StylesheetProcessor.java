@@ -66,6 +66,13 @@ public class StylesheetProcessor {
             + " '%s': expected a CSS layer name (identifiers joined by dots, e.g. "
             + DEFAULT_LAYER + ") or '" + NO_LAYER + "'";
 
+    /** :root, html or body at a selector position (after {, }, a comma or the start). */
+    private static final java.util.regex.Pattern PAGE_SELECTOR = java.util.regex.Pattern.compile(
+            "(?:^|[{},])\\s*(:root|html|body)(?![\\w-])");
+
+    private static final String PAGE_SELECTOR_IN_SCOPE = "%s is scoped, but its selectors %s never "
+            + "match inside @scope (the scope is the widget); move these rules to the page's CSS";
+
     private final IOCContext iocContext;
     private final TemplatedGeneratorUtils templatedGeneratorUtils;
     private final TemplateMessages messages;
@@ -130,11 +137,34 @@ public class StylesheetProcessor {
                     templateContext.getStylesheet().getStyle());
         }
 
+        if (type.getAnnotation(Templated.class).scoped()) {
+            content = scope(type, content, templateContext.getStylesheet().getStyle());
+        }
         String layer = layer(type);
         if (layer != null) {
             content = "@layer " + layer + " {\n" + content + "\n}\n";
         }
         templateDefinition.setCss(TemplatedGeneratorUtils.javaStringExpression(content));
+    }
+
+    /**
+     * Confines the stylesheet to the widget: from its root ({@code data-ck-<id>}) down to the root
+     * of any nested widget, whose own inside is cut off unless it is this bean's markup moved there.
+     */
+    private String scope(TypeElement type, String content, String name) {
+        java.util.Set<String> pageSelectors = new java.util.LinkedHashSet<>();
+        java.util.regex.Matcher matcher =
+                PAGE_SELECTOR.matcher(COMMENT.matcher(content).replaceAll(""));
+        while (matcher.find()) {
+            pageSelectors.add(matcher.group(1));
+        }
+        if (!pageSelectors.isEmpty()) {
+            messages.warning(type, PAGE_SELECTOR_IN_SCOPE, name, String.join(", ", pageSelectors));
+        }
+        String id = ScopedStyles.scopeAttribute(
+                iocContext.getGenerationContext().getProcessingEnvironment().getElementUtils(), type);
+        return "@scope ([" + id + "]) to (:scope [" + ScopedStyles.ROOT + "] > :not([" + id
+                + "])) {\n" + content + "\n}\n";
     }
 
     /**

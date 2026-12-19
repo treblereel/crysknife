@@ -604,6 +604,76 @@ public class TemplateGeneratorTest {
     assertTrue(result.toString(), result.hasError("data-ck-root"));
   }
 
+  private static String scopedStyled(String stylesheet) {
+    return "@Templated(inline = \"<div data-field='root'></div>\", stylesheet = \"" + stylesheet
+        + "\", scoped = true)";
+  }
+
+  @Test
+  public void scopedStylesheetIsWrappedInScopeInsideTheLayer() throws Exception {
+    TemplateTestCompiler.Result result = compile(page(scopedStyled("Styled.css"), ""));
+    assertTrue(result.toString(), result.success);
+    String id = scopeId("test.q.Page");
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains("@layer crysknife.components {\\n@scope ([" + id
+        + "]) to (:scope [data-ck-root] > :not([" + id + "])) {\\n#styled { color: red; }"));
+  }
+
+  @Test
+  public void scopeIsOutermostWithoutLayer() throws Exception {
+    TemplateTestCompiler.Result result = TemplateTestCompiler.compile(
+        Map.of("App", APP, "Page", page(scopedStyled("Styled.css"), "")),
+        List.of("-Acrysknife.cssLayer=none"));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains("\"@scope ([" + scopeId("test.q.Page")));
+    assertFalse(generated, generated.contains("@layer"));
+  }
+
+  @Test
+  public void nonScopedStylesheetHasNoScope() {
+    TemplateTestCompiler.Result result = compile(page(
+        "@Templated(inline = \"<div data-field='root'></div>\", stylesheet = \"Styled.css\")", ""));
+    assertTrue(result.toString(), result.success);
+    assertFalse(result.generatedSources(), result.generatedSources().contains("@scope"));
+  }
+
+  @Test
+  public void scopedWithoutStylesheetIsWarned() {
+    TemplateTestCompiler.Result result =
+        compile(page(scopedInline("<div data-field='root'></div>"), ""));
+    assertTrue(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasWarning("scoped"));
+    assertTrue(result.toString(), result.hasWarning("no stylesheet"));
+  }
+
+  /** Inside @scope, :root, html and body never match: the scope is inside the widget. */
+  @Test
+  public void rootSelectorsInScopedStylesheetAreWarned() {
+    TemplateTestCompiler.Result result = compile(page(scopedStyled("ScopedRoot.css"), ""));
+    assertTrue(result.toString(), result.success);
+    List<String> warnings = result.warnings.stream().filter(w -> w.contains("ScopedRoot.css"))
+        .collect(java.util.stream.Collectors.toList());
+    assertEquals(result.toString(), 1, warnings.size());
+    assertTrue(warnings.get(0), warnings.get(0).contains("body"));
+    assertTrue(warnings.get(0), warnings.get(0).contains("html"));
+    assertTrue(warnings.get(0), warnings.get(0).contains(":root"));
+  }
+
+  @Test
+  public void selectorWordInValueIsNotWarned() {
+    TemplateTestCompiler.Result result = compile(page(scopedStyled("ScopedValue.css"), ""));
+    assertTrue(result.toString(), result.success);
+    assertFalse(result.toString(), result.hasWarning("ScopedValue.css"));
+  }
+
+  @Test
+  public void bodySelectorAfterCommentIsWarned() {
+    TemplateTestCompiler.Result result = compile(page(scopedStyled("ScopedComment.css"), ""));
+    assertTrue(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasWarning("ScopedComment.css"));
+  }
+
   // ------------------------------------------------------------------ inline styles
 
   private static TemplateTestCompiler.Result compile(String pageSource, String option) {

@@ -168,6 +168,10 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
         context.setEvents(eventElements);
 
         context.setStylesheet(stylesheetProcessor.resolveStylesheet(type, templated));
+        if (templated.scoped() && context.getStylesheet() == null) {
+            messages.warning(type, "scoped has no effect: %s has no stylesheet",
+                    type.getQualifiedName());
+        }
 
         code(classMetaInfo, beanDefinition, context, templateDefinition, root);
 
