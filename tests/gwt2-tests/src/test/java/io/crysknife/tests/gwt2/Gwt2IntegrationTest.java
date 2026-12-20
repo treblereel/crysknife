@@ -134,6 +134,7 @@ class Gwt2IntegrationTest {
       "templateUnreferencedDataField", "templateInjectedDataField",
       "templateInheritedDataField", "templatePrivateEventHandler",
       "templateInheritedPrivateEventHandler", "templateRootEventHandler", "templateNestedComponent",
+      "templateScopedStyles", "templateScopedWrapper",
       "templateProxiedBean", "templateI18nKey", "templateIfRole", "templateElementoDataField",
       "templateDestroyClearsHandlers", "bindingSmoke", "bindingTyping",
       "bindingNumberConvertsAndIgnoresInvalid", "bindingCheckbox", "bindingSelectEnum",

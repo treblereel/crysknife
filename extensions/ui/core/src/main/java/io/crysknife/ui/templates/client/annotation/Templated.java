@@ -32,4 +32,11 @@ public @interface Templated {
 
   String stylesheet() default "";
 
+  /**
+   * Confines the stylesheet to this bean's widget with CSS {@code @scope}: its own template and the
+   * elements added inside its root, not sibling widgets nor the inside of nested ones. See the
+   * README, section 3.1.
+   */
+  boolean scoped() default false;
+
 }

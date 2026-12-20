@@ -13,11 +13,13 @@
  */
 package io.crysknife.tests.gwt2.client;
 
+import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.context.Dependent;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
+import elemental2.dom.DomGlobal;
 import elemental2.dom.HTMLButtonElement;
 import elemental2.dom.HTMLDivElement;
 import elemental2.dom.HTMLElement;
@@ -125,6 +127,58 @@ public class TemplateBeans {
     @EventHandler("child")
     void onChildClick(@ForEvent("click") MouseEvent e) {
       childClicks++;
+    }
+  }
+
+  /** A nested widget without scoped styles of its own. */
+  @Dependent
+  @Templated(inline = "<div class='plain'><p class='title'>plain</p><div class='inner'>i</div></div>")
+  public static class PlainNested implements IsElement<HTMLDivElement> {
+  }
+
+  /** A scoped wrapper: its root is empty, so it takes in the markup of its placeholder. */
+  @Dependent
+  @Templated(inline = "<div class='wrapper'></div>", stylesheet = "ScopedWrapper.css",
+      scoped = true)
+  public static class ScopedWrapper implements IsElement<HTMLDivElement> {
+  }
+
+  /** A scoped widget with a plain nested widget, a wrapper and an element added from Java. */
+  @Dependent
+  @Templated(inline = "<div data-field='root'><p class='title' data-field='own'>own</p>"
+      + "<div data-field='plain'></div><div data-field='wrapper'><p class='title' "
+      + "data-field='projected'>p</p></div></div>", stylesheet = "ScopedHost.css", scoped = true)
+  public static class ScopedHost implements IsElement<HTMLDivElement> {
+    @Inject
+    @DataField
+    HTMLDivElement root;
+
+    @DataField
+    HTMLElement own;
+
+    @DataField
+    HTMLElement projected;
+
+    @Inject
+    @DataField
+    PlainNested plain;
+
+    @Inject
+    @DataField
+    ScopedWrapper wrapper;
+
+    HTMLElement dynamic;
+
+    @PostConstruct
+    void addDynamic() {
+      dynamic = (HTMLElement) DomGlobal.document.createElement("span");
+      dynamic.className = "title";
+      root.appendChild(dynamic);
+    }
+
+    @Override
+    public HTMLDivElement getElement() {
+      return root;
     }
   }
 

@@ -66,6 +66,7 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
     private final DataFieldProcessor dataFieldProcessor;
     private final StylesheetProcessor stylesheetProcessor;
     private final InlineStyleChecker inlineStyleChecker;
+    private final ScopedStyles scopedStyles;
     private final EventHandlerTemplatedProcessor eventHandlerTemplatedProcessor;
     private final TemplateMessages messages;
 
@@ -85,6 +86,8 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
         this.dataFieldProcessor = new DataFieldProcessor(iocContext, treeLogger);
         this.stylesheetProcessor = new StylesheetProcessor(iocContext, templatedGeneratorUtils, messages);
         this.inlineStyleChecker = new InlineStyleChecker(iocContext, messages);
+        this.scopedStyles = new ScopedStyles(
+                iocContext.getGenerationContext().getProcessingEnvironment().getElementUtils(), messages);
         this.eventHandlerTemplatedProcessor =
                 new EventHandlerTemplatedProcessor(iocContext, messages);
         this.isElement = iocContext.getGenerationContext().getProcessingEnvironment().getElementUtils()
@@ -152,6 +155,7 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
         org.jsoup.nodes.Element root = templateParser.parseTemplate(type, templateSelector);
         inlineStyleChecker.check(type, root, templateSelector.inline ? "The inline template"
                 : context.getTemplateFileName());
+        scopedStyles.stamp(type, templated.scoped(), root);
         context.setRoot(templateParser.createRootElementInfo(root, type.toString()));
         setRootTag(type, isElementTypeParameter, root, templateDefinition);
 
@@ -164,6 +168,10 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
         context.setEvents(eventElements);
 
         context.setStylesheet(stylesheetProcessor.resolveStylesheet(type, templated));
+        if (templated.scoped() && context.getStylesheet() == null) {
+            messages.warning(type, "scoped has no effect: %s has no stylesheet",
+                    type.getQualifiedName());
+        }
 
         code(classMetaInfo, beanDefinition, context, templateDefinition, root);
 

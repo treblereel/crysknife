@@ -1,0 +1,3 @@
+body { margin: 0 }
+.a, html .b { }
+:root { --x: 1 }

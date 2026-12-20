@@ -1406,6 +1406,50 @@ stylesheet requirement above. Things to know about the layer:
   stylesheets without a layer, as before 0.14, where component rules win over page rules of the same
   specificity.
 
+### Scoped stylesheets
+
+A template stylesheet is global: `.title { ... }` of one widget styles every `.title` on the page. With
+`@Templated(scoped = true)` the stylesheet styles only the bean's own widget:
+
+```java
+@Dependent
+@Templated(scoped = true)   // LoginForm.html + LoginForm.css
+public class LoginForm implements IsElement<HTMLDivElement> { ... }
+```
+
+* it reaches the elements of the bean's template and the elements its Java code adds inside its root;
+* it does not reach sibling widgets, other instances of the same widget, or the page;
+* it reaches the root of a nested widget (a `@DataField` bean), but not its inside;
+* markup of the bean's template that a nested wrapper widget takes in (an empty root, which gets the
+  children of its placeholder) stays in the bean's scope; the wrapper's own scoped rules apply to it
+  as well;
+* `:scope` is the root of the widget: `:scope { padding: 8px; }`;
+* a selector without `:scope` (or `&`) is relative to the root: it matches only elements inside it.
+  It cannot name the root itself (`.login-form { ... }` on the root `<div class="login-form">` no
+  longer applies; write `:scope { ... }`), nor start from an ancestor of the root
+  (`.theme-dark .title` no longer applies; write `.theme-dark :scope .title`). Check these rules when
+  you turn `scoped` on for an existing stylesheet.
+
+It is built on CSS `@scope`, inside the components layer:
+`@layer crysknife.components { @scope ([data-ck-<id>]) to (:scope [data-ck-root] > :not([data-ck-<id>-in])) { ... } }`.
+The generator puts `data-ck-root` on the root of every `@Templated` bean, `data-ck-<id>` (from the
+bean's class name) on the root of a scoped one, and `data-ck-<id>-in` on every other element of its
+template. These attributes are reserved; a template root that already has one fails the
+build. Selectors inside `@scope` get no extra specificity (`:scope` counts as a class), and page CSS
+outside layers still overrides them.
+
+`@scope` is supported by Chrome and Edge 118+, Safari 17.4+ and Firefox 146+. An older browser drops
+the whole block, so a scoped widget loses all its template styles there; beans without `scoped` are
+not affected. Limits:
+
+* `@keyframes`, `@font-face` and `@property` names stay global; give them unique names;
+* `:root`, `html` and `body` never match inside the scope (the build warns about them); put such rules
+  in the page's CSS;
+* elements moved out of the widget's root (a popup appended to `document.body`) leave the scope;
+* elements the bean's Java code adds inside a nested widget's root leave the bean's scope;
+* nested content that is not a `@Templated` bean (an Elemento or PatternFly Java component) does not
+  stop the bean's rules, which reach into it.
+
 Template stylesheets are plain CSS. LESS (`.less`) and Closure Stylesheets (`.gss`) files are not
 supported: the build fails if one is named in `@Templated` or found next to the bean. Rename the file
 to `.css` and use standard CSS (custom properties, nesting) in place of preprocessor syntax.
