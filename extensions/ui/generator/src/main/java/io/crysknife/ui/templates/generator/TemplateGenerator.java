@@ -65,6 +65,7 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
     private final DataFieldGenerator dataFieldGenerator;
     private final DataFieldProcessor dataFieldProcessor;
     private final StylesheetProcessor stylesheetProcessor;
+    private final InlineStyleChecker inlineStyleChecker;
     private final EventHandlerTemplatedProcessor eventHandlerTemplatedProcessor;
     private final TemplateMessages messages;
 
@@ -83,6 +84,7 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
                 templatedGeneratorUtils, messages);
         this.dataFieldProcessor = new DataFieldProcessor(iocContext, treeLogger);
         this.stylesheetProcessor = new StylesheetProcessor(iocContext, templatedGeneratorUtils, messages);
+        this.inlineStyleChecker = new InlineStyleChecker(iocContext, messages);
         this.eventHandlerTemplatedProcessor =
                 new EventHandlerTemplatedProcessor(iocContext, messages);
         this.isElement = iocContext.getGenerationContext().getProcessingEnvironment().getElementUtils()
@@ -148,6 +150,8 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
         }
 
         org.jsoup.nodes.Element root = templateParser.parseTemplate(type, templateSelector);
+        inlineStyleChecker.check(type, root, templateSelector.inline ? "The inline template"
+                : context.getTemplateFileName());
         context.setRoot(templateParser.createRootElementInfo(root, type.toString()));
         setRootTag(type, isElementTypeParameter, root, templateDefinition);
 
