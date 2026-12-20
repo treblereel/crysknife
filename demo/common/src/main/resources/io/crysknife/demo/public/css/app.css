@@ -1,3 +1,41 @@
+/*
+ * The demo palette. Every themed colour below reads one of these properties; the dark
+ * theme (the class pf-v6-theme-dark on <html>, which also switches PatternFly) overrides
+ * them. The hero, the CTA banner, the toast and the code insets stay dark in both themes
+ * and keep literal colours.
+ */
+:root {
+  --ck-text: #1e293b;
+  --ck-text-secondary: #334155;
+  --ck-text-label: #475569;
+  --ck-text-muted: #64748b;
+  --ck-text-faint: #cbd5e1;
+  --ck-surface: #fff;
+  --ck-surface-alt: #f8fafc;
+  --ck-surface-sunken: #f1f5f9;
+  --ck-border: #e2e8f0;
+  --ck-border-strong: #cbd5e1;
+  --ck-accent: #2563eb;
+  --ck-note-surface: #f0f7ff;
+  --ck-note-border: #2b9af3;
+}
+
+/* Dark values: PatternFly's dark tokens where one fits the role. */
+:root.pf-v6-theme-dark {
+  --ck-text: var(--pf-t--global--text--color--regular);
+  --ck-text-secondary: var(--pf-t--global--text--color--regular);
+  --ck-text-label: var(--pf-t--global--text--color--subtle);
+  --ck-text-muted: var(--pf-t--global--text--color--subtle);
+  --ck-text-faint: #808080;
+  --ck-surface: var(--pf-t--global--background--color--primary--default);
+  --ck-surface-alt: var(--pf-t--global--background--color--secondary--default);
+  --ck-surface-sunken: var(--pf-t--global--background--color--tertiary--default);
+  --ck-border: var(--pf-t--global--border--color--default);
+  --ck-border-strong: #5c5c5c;
+  --ck-accent: var(--pf-t--global--text--color--link--default);
+  --ck-note-surface: #1b2a3a;
+}
+
 /* === Snackbar Toast === */
 
 #snackbar {
@@ -10,10 +48,16 @@
   border-radius: 6px;
   padding: 16px;
   position: fixed;
-  z-index: 1;
+  /* above the page: PatternFly's main container is z-index 100 (--pf-t--global--z-index--xs) */
+  z-index: var(--pf-t--global--z-index--2xl, 600);
   left: 50%;
   bottom: 30px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+/* On the dark page the dark toast needs an edge: a 1px ring (no size change) and a deeper shadow. */
+:root.pf-v6-theme-dark #snackbar {
+  box-shadow: 0 0 0 1px var(--ck-border-strong), 0 4px 16px rgba(0, 0, 0, 0.6);
 }
 
 #snackbar.show {
@@ -31,6 +75,17 @@
   from {bottom: 30px; opacity: 1;}
   to {bottom: 0; opacity: 0;}
 }
+
+/*
+ * patternfly-java places tooltips with CSS anchor positioning: the trigger gets anchor-name, the
+ * tooltip position-anchor and the modifier pf-m-css-positioning. PatternFly 6.5.2's CSS has no
+ * rules for that modifier, so without these the tooltip opens in the top-left corner.
+ */
+.pf-v6-c-tooltip.pf-m-css-positioning { inset: auto; position-try-fallbacks: flip-block, flip-inline; }
+.pf-v6-c-tooltip.pf-m-css-positioning.pf-m-top { position-area: top center; }
+.pf-v6-c-tooltip.pf-m-css-positioning.pf-m-bottom { position-area: bottom center; }
+.pf-v6-c-tooltip.pf-m-css-positioning.pf-m-left { position-area: center left; }
+.pf-v6-c-tooltip.pf-m-css-positioning.pf-m-right { position-area: center right; }
 
 /* === Landing Page === */
 
@@ -99,8 +154,8 @@
 .ck-ecosystem {
   padding: 1.5rem 2rem;
   text-align: center;
-  border-bottom: 1px solid #e2e8f0;
-  background: #f8fafc;
+  border-bottom: 1px solid var(--ck-border);
+  background: var(--ck-surface-alt);
 }
 
 .ck-ecosystem__pills {
@@ -116,8 +171,8 @@
   display: inline-block;
   padding: 0.3rem 0.85rem;
   border-radius: 999px;
-  border: 1px solid #cbd5e1;
-  color: #64748b;
+  border: 1px solid var(--ck-border-strong);
+  color: var(--ck-text-muted);
   font-size: 0.78rem;
   font-weight: 500;
 }
@@ -125,7 +180,7 @@
 /* Selling Points (3 pillars) */
 .ck-pillars {
   padding: 3.5rem 2rem;
-  background: #fff;
+  background: var(--ck-surface);
 }
 
 .ck-pillars__grid {
@@ -140,14 +195,14 @@
   text-align: center;
   padding: 2rem 1.5rem;
   border-radius: 8px;
-  border: 1px solid #e2e8f0;
-  background: #fff;
+  border: 1px solid var(--ck-border);
+  background: var(--ck-surface);
 }
 
 .ck-pillar__icon {
   font-size: 1.8rem;
   margin-bottom: 0.75rem;
-  color: #2563eb;
+  color: var(--ck-accent);
   font-weight: 700;
 }
 
@@ -155,12 +210,12 @@
   font-size: 1.1rem;
   font-weight: 600;
   margin: 0 0 0.6rem;
-  color: #1e293b;
+  color: var(--ck-text);
 }
 
 .ck-pillar p {
   font-size: 0.88rem;
-  color: #64748b;
+  color: var(--ck-text-muted);
   line-height: 1.6;
   margin: 0;
 }
@@ -176,22 +231,22 @@
 .ck-features-heading h2 {
   font-size: 1.8rem;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--ck-text);
   margin: 0 0 0.5rem;
 }
 
 .ck-features-heading p {
-  color: #64748b;
+  color: var(--ck-text-muted);
   font-size: 0.95rem;
 }
 
 .ck-feature-section {
   padding: 3rem 2rem;
-  background: #fff;
+  background: var(--ck-surface);
 }
 
 .ck-feature-section--alt {
-  background: #f8fafc;
+  background: var(--ck-surface-alt);
 }
 
 .ck-feature {
@@ -204,12 +259,12 @@
   font-weight: 600;
   text-align: center;
   margin: 0 0 0.5rem;
-  color: #1e293b;
+  color: var(--ck-text);
 }
 
 .ck-feature__desc {
   text-align: center;
-  color: #64748b;
+  color: var(--ck-text-muted);
   margin: 0 0 1.5rem;
   font-size: 0.92rem;
   line-height: 1.5;
@@ -231,18 +286,18 @@
 .ck-code-block {
   border-radius: 6px;
   overflow: hidden;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--ck-border);
   display: flex;
   flex-direction: column;
 }
 
 .ck-code-block__tab {
-  background: #f1f5f9;
-  color: #64748b;
+  background: var(--ck-surface-sunken);
+  color: var(--ck-text-muted);
   padding: 0.4rem 1rem;
   font-size: 0.78rem;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--ck-border);
 }
 
 .ck-code-block pre {
@@ -286,8 +341,8 @@
 /* Highlight Cards */
 .ck-highlights-section {
   padding: 3.5rem 2rem;
-  border-top: 1px solid #e2e8f0;
-  background: #f8fafc;
+  border-top: 1px solid var(--ck-border);
+  background: var(--ck-surface-alt);
 }
 
 .ck-highlights {
@@ -305,14 +360,14 @@
   text-align: center;
   padding: 1.5rem 1rem;
   border-radius: 8px;
-  border: 1px solid #e2e8f0;
-  background: #fff;
+  border: 1px solid var(--ck-border);
+  background: var(--ck-surface);
 }
 
 .ck-highlight-card__icon {
   font-size: 1.8rem;
   margin-bottom: 0.75rem;
-  color: #2563eb;
+  color: var(--ck-accent);
   font-weight: 700;
 }
 
@@ -320,12 +375,12 @@
   font-size: 1rem;
   font-weight: 600;
   margin: 0 0 0.5rem;
-  color: #1e293b;
+  color: var(--ck-text);
 }
 
 .ck-highlight-card p {
   font-size: 0.85rem;
-  color: #64748b;
+  color: var(--ck-text-muted);
   line-height: 1.6;
   margin: 0;
 }
@@ -333,11 +388,11 @@
 /* Detail Sections */
 .ck-detail-section {
   padding: 4rem 2rem;
-  background: #fff;
+  background: var(--ck-surface);
 }
 
 .ck-detail-section--alt {
-  background: #f8fafc;
+  background: var(--ck-surface-alt);
 }
 
 .ck-detail {
@@ -349,11 +404,11 @@
   font-size: 1.8rem;
   font-weight: 600;
   margin: 0 0 0.75rem;
-  color: #1e293b;
+  color: var(--ck-text);
 }
 
 .ck-detail > p {
-  color: #64748b;
+  color: var(--ck-text-muted);
   line-height: 1.7;
   margin: 0 0 2rem;
   max-width: 800px;
@@ -370,7 +425,7 @@
 /* Getting Started */
 .ck-getting-started-section {
   padding: 4rem 2rem;
-  background: #f8fafc;
+  background: var(--ck-surface-alt);
 }
 
 .ck-getting-started {
@@ -383,11 +438,11 @@
   font-size: 1.8rem;
   font-weight: 600;
   margin: 0 0 0.5rem;
-  color: #1e293b;
+  color: var(--ck-text);
 }
 
 .ck-getting-started > p {
-  color: #64748b;
+  color: var(--ck-text-muted);
   margin: 0 0 2rem;
   font-size: 0.95rem;
 }
@@ -445,28 +500,28 @@
 .demo-playground {
     margin-top: 20px;
     padding: 20px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--ck-surface-alt);
+    border: 1px solid var(--ck-border);
     border-radius: 6px;
 }
 
 .demo-playground .pf-v6-c-form__label {
     display: block;
     margin-bottom: 6px;
-    color: #475569;
+    color: var(--ck-text-label);
     font-size: 0.85rem;
     font-weight: 500;
 }
 
 .demo-playground input[disabled].pf-v6-c-form-control {
     opacity: 1;
-    color: #1e293b;
+    color: var(--ck-text);
 }
 
 .demo-playground .pf-v6-c-form-control {
-    background: #fff;
-    border: 1px solid #cbd5e1;
-    color: #1e293b;
+    background: var(--ck-surface);
+    border: 1px solid var(--ck-border-strong);
+    color: var(--ck-text);
 }
 
 .demo-playground .pf-v6-c-button {
@@ -477,19 +532,19 @@
 .demo-result {
     margin-top: 12px;
     padding: 10px 12px;
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    background: var(--ck-surface);
+    border: 1px solid var(--ck-border);
     border-radius: 4px;
     min-height: 20px;
-    color: #334155;
+    color: var(--ck-text-secondary);
     font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
     font-size: 0.85rem;
 }
 
 textarea.demo-result {
     resize: vertical;
-    background: #fff;
-    color: #334155;
+    background: var(--ck-surface);
+    color: var(--ck-text-secondary);
 }
 
 /* === Inner-page code blocks (prettyprint / Prism) === */
@@ -499,7 +554,7 @@ pre[class*="language-"] {
     margin: 0 0 1rem;
     padding: 1rem;
     background: #1e293b;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--ck-border);
     border-radius: 6px;
     color: #e2e8f0;
     font-size: 0.8rem;
@@ -522,7 +577,7 @@ pre[class*="language-"] {
 .ck-notfound__code {
   font-size: 8rem;
   font-weight: 700;
-  color: #cbd5e1;
+  color: var(--ck-text-faint);
   line-height: 1;
   margin-bottom: 1rem;
 }
@@ -530,12 +585,12 @@ pre[class*="language-"] {
 .ck-notfound h2 {
   font-size: 1.8rem;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--ck-text);
   margin: 0 0 0.75rem;
 }
 
 .ck-notfound p {
-  color: #64748b;
+  color: var(--ck-text-muted);
   margin: 0 0 2rem;
   font-size: 1rem;
 }
@@ -552,8 +607,8 @@ pre[class*="language-"] {
 
 .ck-platform-note {
   padding: 0.75rem 1rem;
-  border-left: 3px solid #2b9af3;
-  background: #f0f7ff;
+  border-left: 3px solid var(--ck-note-border);
+  background: var(--ck-note-surface);
 }
 
 /*

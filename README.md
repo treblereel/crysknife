@@ -1393,6 +1393,27 @@ consequences:
 * adopted stylesheets come after the page's own `<style>` and `<link>` stylesheets in the cascade, so with equal specificity the component's rules win; override them with a more specific selector;
 * `@import` is not allowed in template stylesheets (browsers ignore it in adopted stylesheets), and the build fails if one is found. Inline the imported CSS or load it with a `<link>` element.
 
+### Theming components
+
+To let a page theme a component, write the component's colours (and any other value a theme may
+change) as CSS custom properties with a fallback, and set the properties in the page's CSS:
+
+```css
+/* LoginForm.css: the component reads the properties */
+.card { background: var(--app-surface, #fff); color: var(--app-text, #1e293b); }
+```
+
+```css
+/* the page's CSS: a theme only sets the properties */
+:root.dark { --app-surface: #1e293b; --app-text: #e2e8f0; }
+```
+
+Custom properties are inherited through the document, so a theme set on `:root` (or on a container)
+reaches every component below it, also through cascade layers and `@scope`, whose rules do not leak
+out of a component. Switching the theme is a class change on `<html>`; the component is not
+re-rendered. The demo does this: its `app.css` reads a `--ck-*` palette, and the dark values sit under
+PatternFly's `pf-v6-theme-dark` class, which a masthead button toggles.
+
 Template stylesheets are plain CSS. LESS (`.less`) and Closure Stylesheets (`.gss`) files are not
 supported: the build fails if one is named in `@Templated` or found next to the bean. Rename the file
 to `.css` and use standard CSS (custom properties, nesting) in place of preprocessor syntax.

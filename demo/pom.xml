@@ -117,6 +117,11 @@
             <groupId>org.patternfly</groupId>
             <artifactId>patternfly-java-icons</artifactId>
         </dependency>
+        <dependency>
+            <!-- localStorage for the theme switch (DemoShell); version from the j2cl platform bom -->
+            <groupId>com.google.elemental2</groupId>
+            <artifactId>elemental2-webstorage</artifactId>
+        </dependency>
 
     </dependencies>
 

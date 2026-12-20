@@ -22,13 +22,18 @@ import elemental2.dom.DomGlobal;
 import elemental2.dom.HTMLAnchorElement;
 import elemental2.dom.HTMLDivElement;
 import elemental2.dom.HTMLElement;
+import elemental2.dom.MediaQueryList;
+import elemental2.webstorage.WebStorageWindow;
 import io.crysknife.demo.client.events.Address;
 import io.crysknife.demo.client.events.User;
 import io.crysknife.ui.navigation.client.Navigation;
+import org.patternfly.component.button.Button;
 import org.patternfly.component.page.PageMain;
 import org.patternfly.component.page.PageSidebar;
+import org.patternfly.component.tooltip.Tooltip;
 
 import static org.jboss.elemento.Elements.body;
+import static org.patternfly.component.button.Button.button;
 import static org.patternfly.component.navigation.ExpandableNavigationGroup.expandableNavigationGroup;
 import static org.patternfly.component.navigation.Navigation.navigation;
 import static org.patternfly.component.navigation.NavigationItem.navigationItem;
@@ -44,6 +49,11 @@ import static org.patternfly.component.page.PageMain.pageMain;
 import static org.patternfly.component.page.PageSidebar.pageSidebar;
 import static org.patternfly.component.page.PageSidebarBody.pageSidebarBody;
 import static org.patternfly.component.title.Title.title;
+import static org.patternfly.component.tooltip.Tooltip.tooltip;
+import static org.patternfly.component.tooltip.TriggerAria.none;
+import static org.patternfly.icon.IconSets.fas.moon;
+import static org.patternfly.icon.IconSets.fas.sun;
+import static org.patternfly.style.Placement.left;
 import static org.patternfly.style.Size.lg;
 
 /**
@@ -53,6 +63,18 @@ import static org.patternfly.style.Size.lg;
  */
 @Singleton
 public class DemoShell {
+
+    /** PatternFly's dark theme class on {@code <html>}; app.css keys its dark palette off it too. */
+    private static final String DARK_THEME = "pf-v6-theme-dark";
+
+    /** The stored choice, read by the host page's early script: "dark" or "light". */
+    private static final String THEME_KEY = "ck-theme";
+
+    /**
+     * The theme button's tooltip, for sighted mouse users: the button is icon-only. Its text is the
+     * button's aria-label, which already names it, so the tooltip adds no aria-describedby.
+     */
+    private final Tooltip themeTip = tooltip().aria(none).placement(left);
 
     @Inject
     private HTMLDivElement toast;
@@ -105,11 +127,59 @@ public class DemoShell {
                         .addLogo(mastheadLogo("#HomePage")
                             .add(title(1, lg).text("Crysknife")))))
                 .addContent(mastheadContent()
-                    .add(platformLabel())))
+                    .add(platformLabel())
+                    .add(themeToggle())
+                    .add(themeTip)))
             .addSidebar(sidebar)
             .addMain(main));
 
         initToast();
+    }
+
+    /**
+     * The light / dark switch. The host page's early script has already set the theme class on
+     * {@code <html>} (stored choice, else the system's); this button flips it and stores the choice.
+     * With no stored choice, a change of the system's theme is applied at once.
+     */
+    private Button themeToggle() {
+        Button toggle = button().plain();
+        themeTip.trigger(toggle.element());
+        showThemeState(toggle);
+        toggle.onClick((e, b) -> {
+            boolean dark = DomGlobal.document.documentElement.classList.toggle(DARK_THEME);
+            try {
+                WebStorageWindow.of(DomGlobal.window).localStorage
+                    .setItem(THEME_KEY, dark ? "dark" : "light");
+            } catch (Exception ignored) {
+                // storage disabled: the choice lasts for this page only
+            }
+            showThemeState(b);
+        });
+        // Until the user picks a theme, follow the system's while the page is open too.
+        MediaQueryList system = DomGlobal.window.matchMedia("(prefers-color-scheme: dark)");
+        system.addEventListener("change", e -> {
+            if (storedTheme() == null) {
+                DomGlobal.document.documentElement.classList.toggle(DARK_THEME, system.matches);
+                showThemeState(toggle);
+            }
+        });
+        return toggle;
+    }
+
+    /** The stored choice, or null when there is none or storage is disabled. */
+    private static String storedTheme() {
+        try {
+            return WebStorageWindow.of(DomGlobal.window).localStorage.getItem(THEME_KEY);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void showThemeState(Button toggle) {
+        boolean dark = DomGlobal.document.documentElement.classList.contains(DARK_THEME);
+        String action = dark ? "Switch to light theme" : "Switch to dark theme";
+        toggle.icon(dark ? sun().element() : moon().element()).ariaLabel(action);
+        themeTip.text(action);
     }
 
     /** "Running on J2CL · GWT 2 version", the second part a link to the other version. */
