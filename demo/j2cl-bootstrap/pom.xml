@@ -13,6 +13,11 @@
     <name>Crysknife :: Demo :: J2CL</name>
     <description>The showcase built by J2CL: the entry point, the starter bundle and the host page</description>
 
+    <properties>
+        <!-- next to StarterBundle, which inlines them -->
+        <starters.directory>${project.build.outputDirectory}/io/crysknife/demo/client/getstarted</starters.directory>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>io.crysknife.demo</groupId>
@@ -32,6 +37,10 @@
 
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
