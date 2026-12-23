@@ -13,6 +13,11 @@
     <name>Crysknife :: Demo :: GWT 2</name>
     <description>The showcase built by GWT 2.13: the entry point, the starters as static files and the host page</description>
 
+    <properties>
+        <!-- in the public directory of the GWT module -->
+        <starters.directory>${project.build.outputDirectory}/io/crysknife/demo/public/starters</starters.directory>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>io.crysknife.demo</groupId>
@@ -34,6 +39,10 @@
 
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
